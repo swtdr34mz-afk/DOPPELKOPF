@@ -254,6 +254,13 @@ struct Units {
 };
 } // namespace
 
+/* the first channel in a unit's set (portable: no compiler built-ins, MSVC has none of GCC's) */
+static int firstCh(int mask)
+{
+    for (int c = 0; c < NCH; c++)
+        if (mask & (1 << c)) return c;
+    return 0;
+}
 static int midiOf(const Program &p, int c) { return p.p[chP(c, C_MIDI)]; }
 static bool duo(const Program &p) { return p.p[P_PLAYMODE] == PM_D1 || p.p[P_PLAYMODE] == PM_D2; }
 
@@ -348,7 +355,7 @@ static void routeOn(Engine::Impl &D, const Program &P, int m, int note, float ve
     int k = -1;
     for (int i = 0; i < u.n; i++) {
         int j = (g.rot + i) % u.n;
-        int c0 = __builtin_ctz((unsigned)u.mask[j]);
+        int c0 = firstCh(u.mask[j]);
         if (g.unitNote[j] < 0 && !D.ch[c0].gate) { k = j; break; }
     }
     if (k < 0) {
@@ -376,7 +383,7 @@ static void routeOff(Engine::Impl &D, const Program &P, int m, int note, bool fo
         if (g.n > 0) {                                                    /* back to the key still held */
             int back = g.stack[g.n - 1];
             g.unitNote[0] = back;
-            int c0 = __builtin_ctz((unsigned)u.mask[0]);
+            int c0 = firstCh(u.mask[0]);
             playUnit(D, P, u.mask[0], back, D.ch[c0].vel, D.ch[c0].noteCh);
         } else {
             g.unitNote[0] = -1;
@@ -393,7 +400,7 @@ static void routeOff(Engine::Impl &D, const Program &P, int m, int note, bool fo
                 bool sounding = false;
                 for (int q = 0; q < u.n; q++) sounding |= g.unitNote[q] == g.stack[i];
                 if (!sounding) {
-                    int c0 = __builtin_ctz((unsigned)u.mask[j]);
+                    int c0 = firstCh(u.mask[j]);
                     g.unitNote[j] = g.stack[i];
                     g.unitAge[j] = ++g.clock;
                     playUnit(D, P, u.mask[j], g.stack[i], D.ch[c0].vel, D.ch[c0].noteCh);
