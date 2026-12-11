@@ -38,6 +38,39 @@ std::vector<float> selectAngles()
     return a;
 }
 
+/* NIGHT: the studio dark, one warm desk lamp up to the left of the synth. Its light falls on everything alike - steel,
+ * print, knobs, switches, jacks - so they sit in one picture; what glows by itself (the LEDs, the program window) is
+ * drawn after it, untouched. lum: how much of the lamp a point of the panel gets (0..1) */
+bool nightLook = false;   /* (tried 11.12.2026, not wanted: the calm palette instead) */
+inline float lampAt(float x, float y)
+{
+    const float cx = 600.0f, cy = 330.0f, R = 600.0f;                /* (the pool of light under the shade) */
+    const float dx = (x - cx) / R, dy = (y - cy) / (R * 0.82f);
+    return juce::jlimit(0.0f, 1.0f, 0.06f + 0.97f * std::exp(-(dx * dx + dy * dy)));
+}
+/* the bulb's colour (linear), what it does to everything it lights */
+constexpr float BULB_R = 1.0f, BULB_G = 0.80f, BULB_B = 0.56f;
+/* a part drawn under the bulb: painted, then each pixel multiplied by its warm light */
+template <class F> void underBulb(juce::Component &c, juce::Graphics &g, F &&paintIt)
+{
+    if (!nightLook) { paintIt(g); return; }
+    const float sc = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    juce::Image im(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((float)c.getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)c.getHeight() * sc)), true);
+    {
+        juce::Graphics ig(im);
+        ig.addTransform(juce::AffineTransform::scale(sc));
+        paintIt(ig);
+    }
+    juce::Image::BitmapData bd(im, juce::Image::BitmapData::readWrite);
+    const float kr = std::pow(BULB_R, 1.0f / 2.2f), kg = std::pow(BULB_G, 1.0f / 2.2f), kb = std::pow(BULB_B, 1.0f / 2.2f);
+    for (int y = 0; y < bd.height; y++)
+        for (int x = 0; x < bd.width; x++) {
+            auto *p = (juce::PixelARGB *)bd.getPixelPointer(x, y);
+            p->setARGB(p->getAlpha(), (juce::uint8)(p->getRed() * kr), (juce::uint8)(p->getGreen() * kg), (juce::uint8)(p->getBlue() * kb));
+        }
+    g.drawImage(im, c.getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+}
+
 static bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioParameter *p)
 {
     if (!e.mods.isPopupMenu())
@@ -153,8 +186,8 @@ class Slide : public juce::Component, public Panel::Live
 {
 public:
     Slide(Panel &pn, int param, bool across, std::vector<int> values) : panel(pn), p(param), horiz(across), vals(std::move(values)) {}
-    static constexpr float LEN = 58, WID = 20;
-    static juce::Rectangle<float> boundsAt(float x, float y, bool across) { return across ? juce::Rectangle<float>(LEN + 22, WID + 26).withCentre({x, y}) : juce::Rectangle<float>(WID + 26, LEN + 22).withCentre({x, y}); }
+    static constexpr float LEN = 62, WID = 22;
+    static juce::Rectangle<float> boundsAt(float x, float y, bool across) { return across ? juce::Rectangle<float>(LEN + 34, WID + 44).withCentre({x, y}) : juce::Rectangle<float>(WID + 44, LEN + 34).withCentre({x, y}); }
     int index() const
     {
         int v = panel.proc.value(p);
@@ -167,7 +200,8 @@ public:
         float t = vals.size() < 2 ? 0.0f : ((float)i / (float)(vals.size() - 1) - 0.5f) * (LEN - WID);
         return horiz ? c.translated(t, 0.0f) : c.translated(0.0f, t);
     }
-    void paint(juce::Graphics &g) override
+    void paint(juce::Graphics &g) override { underBulb(*this, g, [this](juce::Graphics &gg) { paintSlide(gg); }); }
+    void paintSlide(juce::Graphics &g)
     {
         using namespace juce;
         auto c = getLocalBounds().toFloat().getCentre();
@@ -179,40 +213,10 @@ public:
         g.fillRoundedRectangle(slot, WID * 0.5f);
         g.setColour(Colours::white.withAlpha(0.07f));
         g.drawRoundedRectangle(slot.expanded(0.6f), WID * 0.5f, 0.8f);
-        /* the lever: a chrome rod from the middle out to the position, its rounded end the brightest */
+        /* the lever: rendered chrome, leaning to its position */
         auto tip = posOf(index());
-        Point<float> base = c;
-        float rr = 7.2f;
-        Path rod;
-        Line<float> ln(base, tip);
-        float ang = ln.getAngle();
-        if (base.getDistanceFrom(tip) > 1.0f) {
-            rod.addRoundedRectangle(-5.0f, -base.getDistanceFrom(tip), 10.0f, base.getDistanceFrom(tip), 4.0f);
-            rod.applyTransform(AffineTransform::rotation(ang).translated(base));
-            /* its shadow on the slot's floor */
-            g.setColour(Colours::black.withAlpha(0.6f));
-            g.fillPath(rod, AffineTransform::translation(2.0f, 3.0f));
-            ColourGradient cg(Colour(0xff3a3c40), base.x - 5.0f, base.y, Colour(0xffd9dde2), base.x + 5.0f, base.y, false);
-            cg.addColour(0.35, Colour(0xfff4f6f8));
-            cg.addColour(0.6, Colour(0xff7d8187));
-            if (!horiz) cg = ColourGradient(Colour(0xff3a3c40), base.x - 5.0f, base.y, Colour(0xffb9bdc2), base.x + 5.0f, base.y, false), cg.addColour(0.32, Colour(0xfff4f6f8)), cg.addColour(0.62, Colour(0xff7d8187));
-            else cg = ColourGradient(Colour(0xffe9edf2), base.x, base.y - 5.0f, Colour(0xff35373b), base.x, base.y + 5.0f, false), cg.addColour(0.4, Colour(0xffaab0b6));
-            g.setGradientFill(cg);
-            g.fillPath(rod);
-        }
-        /* the end: a polished dome - the lamp up left in it, the dark room below */
-        g.setColour(Colours::black.withAlpha(0.55f));
-        g.fillEllipse(Rectangle<float>(rr * 2.3f, rr * 2.3f).withCentre(tip.translated(1.6f, 2.6f)));
-        ColourGradient dome(Colour(0xffffffff), tip.x - rr * 0.45f, tip.y - rr * 0.5f, Colour(0xff2b2d31), tip.x + rr * 0.7f, tip.y + rr * 0.9f, true);
-        dome.addColour(0.25, Colour(0xffe8ebef));
-        dome.addColour(0.55, Colour(0xff8a8f96));
-        dome.addColour(0.8, Colour(0xff4a4d53));
-        g.setGradientFill(dome);
-        g.fillEllipse(Rectangle<float>(rr * 2.0f, rr * 2.0f).withCentre(tip));
-        g.setColour(Colours::white.withAlpha(0.85f));
-        g.fillEllipse(Rectangle<float>(rr * 0.55f, rr * 0.42f).withCentre(tip.translated(-rr * 0.38f, -rr * 0.42f)));
-        g.setColour(Colours::black.withAlpha(0.5f));
-        g.drawEllipse(Rectangle<float>(rr * 2.0f, rr * 2.0f).withCentre(tip), 0.7f);
+        float off = horiz ? tip.x - c.x : tip.y - c.y;
+        rvart::chromeLever(g, c, horiz, off, LEN, WID);
     }
     void poll() override
     {
@@ -298,7 +302,7 @@ public:
     {
         using namespace juce;
         auto c = getLocalBounds().toFloat().getCentre();
-        const float r = 4.2f, v = jlimit(0.0f, 1.0f, shown);
+        const float r = 4.2f, v = nightLook ? 0.0f : jlimit(0.0f, 1.0f, shown);
         const Colour a = col::accent;
         if (v > 0.02f) {
             ColourGradient glow(a.withAlpha(0.42f * v), c.x, c.y, a.withAlpha(0.0f), c.x + 14.0f, c.y, true);
@@ -319,6 +323,22 @@ public:
         float v = level ? level() : 0.0f;
         if (std::abs(v - shown) > 0.03f) { shown = v; repaint(); }
     }
+    /* its light, over the lamp's (the panel calls it at night) */
+    void paintGlow(juce::Graphics &g, juce::Point<float> c) const
+    {
+        using namespace juce;
+        const float r = 4.2f, v = jlimit(0.0f, 1.0f, shown);
+        if (v < 0.02f) return;
+        const Colour a = col::accent;
+        ColourGradient glow(a.withAlpha(0.55f * v), c.x, c.y, a.withAlpha(0.0f), c.x + 15.0f, c.y, true);
+        g.setGradientFill(glow);
+        g.fillEllipse(Rectangle<float>(30.0f, 30.0f).withCentre(c));
+        ColourGradient lens(a.interpolatedWith(Colours::white, 0.6f).withAlpha(v), c.x - r * 0.3f, c.y - r * 0.3f, col::accentDeep.withAlpha(v), c.x + r, c.y + r, true);
+        g.setGradientFill(lens);
+        g.fillEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c));
+        g.setColour(Colours::white.withAlpha(0.6f * v));
+        g.fillEllipse(Rectangle<float>(r * 0.7f, r * 0.55f).withCentre(c.translated(-r * 0.35f, -r * 0.4f)));
+    }
 
 private:
     std::function<float()> level;
@@ -333,7 +353,8 @@ class Jack : public juce::Component
 public:
     explicit Jack(juce::String l) : label(std::move(l)) {}
     static juce::Rectangle<float> boundsAt(float x, float y) { return juce::Rectangle<float>(52, 52).withCentre({x, y}); }
-    void paint(juce::Graphics &g) override
+    void paint(juce::Graphics &g) override { underBulb(*this, g, [this](juce::Graphics &gg) { paintJack(gg); }); }
+    void paintJack(juce::Graphics &g)
     {
         using namespace juce;
         auto c = getLocalBounds().toFloat().getCentre();
@@ -382,18 +403,23 @@ public:
         g.fillRoundedRectangle(r.translated(1.0f, 2.0f), 5.0f);
         g.setColour(Colour(0xff070605));
         g.fillRoundedRectangle(r, 5.0f);
+        if (!nightLook) paintText(g, r);
+        drawGlass(g, r, 5.0f);
+        g.setColour(Colours::white.withAlpha(0.08f));
+        g.drawRoundedRectangle(r.expanded(1.0f), 6.0f, 1.0f);
+    }
+    /* the letters and their glow (at night drawn by the panel, after the lamp's light) */
+    void paintText(juce::Graphics &g, juce::Rectangle<float> r) const
+    {
+        using namespace juce;
         auto t = panel.windowText();
         g.setFont(font(Face::mono, 22.0f));
         auto tr = r.reduced(14.0f, 4.0f);
-        /* the glow behind the letters, then the letters */
         g.setColour(col::accent.withAlpha(0.18f));
         for (auto o : {Point<float>(-0.8f, 0.0f), Point<float>(0.8f, 0.0f), Point<float>(0.0f, -0.8f), Point<float>(0.0f, 0.8f)})
             g.drawFittedText(t, tr.translated(o.x, o.y).toNearestInt(), Justification::centredLeft, 1, 0.8f);
         g.setColour(col::accent.interpolatedWith(Colours::white, 0.12f));
         g.drawFittedText(t, tr.toNearestInt(), Justification::centredLeft, 1, 0.8f);
-        drawGlass(g, r, 5.0f);
-        g.setColour(Colours::white.withAlpha(0.08f));
-        g.drawRoundedRectangle(r.expanded(1.0f), 6.0f, 1.0f);
     }
     void poll() override
     {
@@ -413,7 +439,8 @@ class TextKey : public juce::Component
 {
 public:
     TextKey(juce::String t, std::function<void()> f) : text(std::move(t)), onClick(std::move(f)) { setRepaintsOnMouseActivity(true); }
-    void paint(juce::Graphics &g) override
+    void paint(juce::Graphics &g) override { underBulb(*this, g, [this](juce::Graphics &gg) { paintKey(gg); }); }
+    void paintKey(juce::Graphics &g)
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(3.0f);
@@ -610,8 +637,7 @@ Panel::DoppelkopfPanel(DoppelkopfProcessor &p) : proc(p)
 {
     setOpaque(true);
     rvart::setHQ(winsize::setting("DOPPELKOPF", "hq", 1.0) > 0.5);
-    rvui::setTheme(7);
-    rvart::releaseRendered();
+    applyLight();
     setLookAndFeel(&look);
     build();
     startTimerHz(30);
@@ -684,6 +710,7 @@ void Panel::programMenu(juce::Rectangle<int> screen)
         if (!self) return;
         if (r > 0) { self->proc.setCurrentProgram(r - 1); self->shownParam = -1; }
         else if (r == -2) self->writeDialog();
+        else if (r == -4 || r == -5) self->setNight(r == -4);
         else if (r == -3) {
             rvart::setHQ(!rvart::isHQ());
             winsize::remember("DOPPELKOPF", {{"hq", rvart::isHQ() ? 1.0 : 0.0}});
@@ -729,7 +756,11 @@ void Panel::build()
         s->setBounds(Slide::boundsAt(x, y, across).toNearestInt());
         return s;
     };
-    auto led = [&](float x, float y, std::function<float()> f) { add<Led>(std::move(f))->setBounds(Led::boundsAt(x, y).toNearestInt()); };
+    auto led = [&](float x, float y, std::function<float()> f) {
+        auto *l = add<Led>(std::move(f));
+        l->setBounds(Led::boundsAt(x, y).toNearestInt());
+        leds.push_back(l);
+    };
     auto jack = [&](float x, float y, const char *l) { add<Jack>(l)->setBounds(Jack::boundsAt(x, y).toNearestInt()); };
 
     for (int c = 0; c < NCH; c++) {
@@ -738,7 +769,7 @@ void Panel::build()
         if (c == 0)
             slide(P_TRIGSW, XL, y0 + 44, true, {TS_LOCK, TS_NORMAL, TS_440});
         else {
-            slide(chP(c, C_CHAIN), XL, y0 + 32, true, {CM_VCO, CM_OFF, CM_LFO});
+            slide(chP(c, C_CHAIN), XL, y0 + 38, true, {CM_VCO, CM_OFF, CM_LFO});
             knob(chP(c, C_FM), XL, y0 + 120, rvart::IVORY, DF);
         }
         auto *t = add<Cap>([this, c](bool down) { proc.command(down ? DoppelkopfProcessor::C_TRIG_DOWN : DoppelkopfProcessor::C_TRIG_UP, c); });
@@ -795,6 +826,7 @@ void Panel::build()
     /* the header: the program's window and keys, PHONE */
     auto *win = add<Window>(*this);
     win->setBounds(860, 26, 400, 56);
+    window = win;
     auto *pv = add<TextKey>(juce::String::fromUTF8("\xe2\x97\x80"), [this] { stepProgram(-1); });
     pv->setBounds(816, 34, 40, 40);
     pv->tipLabel = "PROGRAM DOWN";
@@ -942,11 +974,11 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             legend(g, "TRIG LOCK", XL - 28, y0 + 64, 11.5f, 80);
             legend(g, "440Hz", XL + 32, y0 + 64, 11.5f, 60);
         } else {
-            legend(g, "VCO", XL - 30, y0 + 6, 11.5f, 40);
-            legend(g, "OFF", XL, y0 + 6, 11.5f, 40);
-            pill(g, "LFO", Rectangle<float>(36, 16).withCentre({XL + 32, y0 + 14}));
-            pill(g, String(c) + " SYNC", Rectangle<float>(64, 17).withCentre({XL - 10, y0 + 58}));
-            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 38, y0 + 50, 12.0f, 40);
+            legend(g, "VCO", XL - 32, y0 + 4, 11.5f, 40);
+            legend(g, "OFF", XL, y0 + 4, 11.5f, 40);
+            pill(g, "LFO", Rectangle<float>(36, 16).withCentre({XL + 34, y0 + 12}));
+            pill(g, String(c) + " SYNC", Rectangle<float>(64, 17).withCentre({XL - 10, y0 + 66}));
+            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 38, y0 + 58, 12.0f, 40);
             scale(g, XL, y0 + 120, DF, true);
             legend(g, "VCO", XL - 40, y0 + 142, 11.5f, 40);
             legend(g, "VCF", XL + 40, y0 + 142, 11.5f, 40);
@@ -1111,6 +1143,68 @@ void Panel::paint(juce::Graphics &g)
     }
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float d) { paintBackground(zg, d); });
+}
+
+/* the palette under the light: at night the print, the frames and the steel take the bulb's warmth */
+void Panel::applyLight()
+{
+    rvui::setTheme(7);
+    if (nightLook) {
+        auto warm = [](juce::Colour c) {
+            auto f = [](juce::uint8 v, float k) { float x = std::pow((float)v / 255.0f, 2.2f) * k; return (juce::uint8)juce::jlimit(0, 255, (int)std::lround(std::pow(x, 1.0f / 2.2f) * 255.0f)); };
+            return juce::Colour(f(c.getRed(), BULB_R), f(c.getGreen(), BULB_G), f(c.getBlue(), BULB_B));
+        };
+        col::legend = warm(col::legend);
+        col::line = warm(col::line);
+        col::chassis = warm(col::chassis);
+        rvart::setTint(BULB_R, BULB_G, BULB_B);
+    } else
+        rvart::setTint(1.0f, 1.0f, 1.0f);
+    rvart::releaseRendered();
+    nightMap = juce::Image();
+}
+
+void Panel::setNight(bool on)
+{
+    nightLook = on;
+    winsize::remember("DOPPELKOPF", {{"night", on ? 1.0 : 0.0}});
+    applyLight();
+    for (auto *c : getChildren()) c->repaint();
+    redrawPanel();
+}
+
+/* the desk lamp's light over the whole picture: a quarter-size map, stretched smooth - each pixel the colour that,
+ * laid over the panel, leaves of it what the lamp lights (lum) and warms it a little (the shade's warm bulb) */
+void Panel::paintOverChildren(juce::Graphics &g)
+{
+    using namespace juce;
+    if (!nightLook) return;
+    if (!nightMap.isValid()) {
+        const int w = W / 4, h = H / 4;
+        nightMap = Image(Image::ARGB, w, h, false);
+        Image::BitmapData bd(nightMap, Image::BitmapData::writeOnly);
+        const float wr = 1.0f, wg = 0.62f, wb = 0.30f, warm = 0.0f;     /* (the bulb's colour is in the parts themselves) */
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const float lum = lampAt(((float)x + 0.5f) * 4.0f, ((float)y + 0.5f) * 4.0f);
+                const float A = 1.0f - lum * (1.0f - warm);              /* (the colour left: c * lum * (1 - warm) + bulb * warm * lum) */
+                const float k = warm * lum;
+                auto *p = (PixelARGB *)bd.getPixelPointer(x, y);
+                p->setARGB((uint8)jlimit(0, 255, (int)std::lround(A * 255.0f)), (uint8)jlimit(0, 255, (int)std::lround(k * wr * 255.0f)),
+                           (uint8)jlimit(0, 255, (int)std::lround(k * wg * 255.0f)), (uint8)jlimit(0, 255, (int)std::lround(k * wb * 255.0f)));
+            }
+    }
+    g.setImageResamplingQuality(Graphics::highResamplingQuality);
+    g.drawImage(nightMap, getLocalBounds().toFloat(), RectanglePlacement::stretchToFit);
+    /* what glows by itself: the LEDs, the program window's letters */
+    for (auto *c : leds)
+        if (auto *l = dynamic_cast<Led *>(c))
+            l->paintGlow(g, c->getBounds().toFloat().getCentre());
+    if (auto *w = dynamic_cast<Window *>(window)) {
+        Graphics::ScopedSaveState ss(g);
+        g.setOrigin(w->getPosition());
+        w->paintText(g, w->getLocalBounds().toFloat().reduced(4.0f));
+    }
 }
 
 void Panel::timerCallback()

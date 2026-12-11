@@ -48,4 +48,12 @@ void starKnob(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, 
 void roundCap(juce::Graphics &g, juce::Rectangle<float> r, int seed, bool pressed);
 /* while a knob is turned: its new angles rendered light (one sample a pixel), sharp again once it is let go */
 void setFastRender(bool fast);
+/* the light's colour on the knobs (linear, 1 1 1: white; a warm bulb at night) */
+void setTint(float r, float g, float b);
+/* a slide switch's chrome lever, seen from the player (the knobs' view, the lamp's light): it rises from its pivot under
+ * the slot's middle and leans to the position - a narrow shaft widening to the cap, a groove under the cap's rounded
+ * flat top - with its soft shadow on the panel; the part inside the slot fades into the dark. c: the slot's centre,
+ * along: the slot's way (1, 0 across, 0, 1 up-down), offset: where its top leans to (units along the slot),
+ * slotLen / slotWid: the opening */
+void chromeLever(juce::Graphics &g, juce::Point<float> c, bool across, float offset, float slotLen, float slotWid);
 } // namespace rvart

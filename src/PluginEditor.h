@@ -23,6 +23,7 @@ public:
     explicit DoppelkopfPanel(DoppelkopfProcessor &);
     ~DoppelkopfPanel() override;
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;
     DoppelkopfProcessor &proc;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections();
@@ -62,6 +63,12 @@ private:
     float backgroundScale = 0.0f;
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     juce::Rectangle<float> phoneR;
+    juce::Image nightMap;                        /* (the desk lamp's light over everything: see paintOverChildren) */
+    std::vector<juce::Component *> leds;
+    juce::Component *window = nullptr;
+public:
+    void setNight(bool on);
+    void applyLight();
     template <class T, class... A> T *add(A &&...a);
 };
 

@@ -105,8 +105,9 @@ void setTheme(int t)
         col::plateTop = Colour(0xff17204a); col::plateBottom = Colour(0xff0f1534); col::amber = Colour(0xffe9a24b);
         col::capTop = Colour(0xff5a5e64); col::capBottom = Colour(0xff34373b); col::skirt = Colour(0xff151618);
     } else if (t == 7) { /* DOPPELKOPF: black powder-coated steel, mint-white print, one amber light */
-        col::chassis = Colour(0xff161618); col::legend = Colour(0xffe6ebe6); col::line = Colour(0xffc4d2cc); col::ink = Colour(0xff0e0e10);
-        col::accent = Colour(0xffffa83c); col::accentDeep = Colour(0xffd0700f); col::accentOff = Colour(0xff2c1c0c);
+        /* (calm in a dark studio: the print and the frames a soft grey, nothing glaring) */
+        col::chassis = Colour(0xff151517); col::legend = Colour(0xffb4b8b2); col::line = Colour(0xff858f8a); col::ink = Colour(0xff0e0e10);
+        col::accent = Colour(0xffe8902e); col::accentDeep = Colour(0xffd0700f); col::accentOff = Colour(0xff2c1c0c);
         col::plateTop = Colour(0xff1b1b1e); col::plateBottom = Colour(0xff121214); col::amber = Colour(0xffffa83c);
         col::capTop = Colour(0xffefe8d8); col::capBottom = Colour(0xffcfc6b2); col::skirt = Colour(0xff151618);
     } else if (t == 6) { /* DOPPELKOPF B: a dusk indigo coat, the sections near black, the original's red light */

@@ -8,6 +8,10 @@
 - Presets: Init + SIG Round Table (Poly), SIG Four Winds (Pad), SIG Stammtisch Bass (Bass).
 - Manual-Eintrag für die Homepage: `docs/manual-entry.py` (noch nicht veröffentlicht).
 
+## GUI-Runde 2 (11.12.2026, 23 Uhr)
+- Dunkle Nacht-Version (Tischlampe) probiert, von Tom verworfen: stattdessen ruhige Farben, die im dunklen Studio nicht blenden (Knöpfe gealtertes, vergrautes Elfenbein, Khaki dunkler, Schrift/Rahmen weiches Grau, Amber gedämpft). Der Nachtcode steht noch (`nightLook = false`).
+- Kippschalter neu nach Toms Fotos: `rvart::chromeLever` rendert den Hebel in 3D (Schaft verjüngt, Rille unter der Kappe, flache Kappe, Chrom mit Lampe, weicher Schatten, Teil im Schlitz verschwindet im Dunkeln).
+
 ## Offen
 - PR mit Label `hold`: erst nach Freigabe durch Tom („raus") mergen. Davor Label `mac` setzen, wenn Windows/Linux grün sind.
 - Beim Release: Homepage-Karte (Synths, ~200–255 Zeichen, „in the spirit of the Vermona PERfourMER MKII"), Manual-Seite aus `docs/manual-entry.py`, Discord-Post erst nach komplettem Release.

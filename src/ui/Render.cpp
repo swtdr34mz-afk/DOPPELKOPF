@@ -58,8 +58,8 @@ V3 albedo(Tone t, float var)
     case WHITE: return { 0.80f * var, 0.78f * var, 0.72f * var };
     case CYAN:  return { 0.010f * var, 0.40f * var, 0.52f * var };
     case DARK:  return { 0.040f * var, 0.041f * var, 0.044f * var };
-    case IVORY: return { 0.79f * var, 0.735f * var, 0.60f * var };
-    case KHAKI: return { 0.40f * var, 0.285f * var, 0.155f * var };
+    case IVORY: return { 0.36f * var, 0.33f * var, 0.27f * var };   /* (an aged, greyed ivory: calm, not glaring) */
+    case KHAKI: return { 0.19f * var, 0.135f * var, 0.075f * var };
     default:    return { 0.009f * var, 0.009f * var, 0.010f * var };
     }
 }
@@ -919,6 +919,8 @@ struct Star {
 }
 
 static std::atomic<bool> fastRender{ false };
+static float tintR = 1.0f, tintG = 1.0f, tintB = 1.0f;
+void setTint(float r, float g, float b) { tintR = r; tintG = g; tintB = b; }
 void setFastRender(bool fast) { fastRender.store(fast); }
 static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, float angle, bool cap, bool pressed)
 {
@@ -935,7 +937,8 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
     const int aq = cap ? 0 : ((int)std::lround(angle / (2.0f * MathConstants<float>::pi) * 300.0f) % 300 + 300) % 300;
     auto &made = get().knobs;
     const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)hq << 43) | ((juce::int64)(cap ? 8 + (int)pressed : (int)tone) << 39)
-                            | ((juce::int64)aq << 30) | (juce::int64)(juce::uint32)(seed & 0x3fffffff) | ((juce::int64)1 << 62);
+                            | ((juce::int64)aq << 30) | (juce::int64)(juce::uint32)(seed & 0x3fffffff) | ((juce::int64)1 << 62)
+                            | ((juce::int64)(tintB < 0.99f) << 61);
     auto it = made.find(key);
     if (it == made.end()) {
         if (made.size() > 900) made.clear();
@@ -1028,7 +1031,7 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
                             ks = 0.10f; shin = 22.0f;
                         }
                         V3 s = shade(n, a, ks, shin, env);
-                        acc = { acc.x + s.x, acc.y + s.y, acc.z + s.z };
+                        acc = { acc.x + s.x * tintR, acc.y + s.y * tintG, acc.z + s.z * tintB };
                         cov += 1.0f;
                     }
                     V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
@@ -1046,4 +1049,127 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
 
 void starKnob(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, float angle) { renderStar(g, r, seed, tone, angle, false, false); }
 void roundCap(juce::Graphics &g, juce::Rectangle<float> r, int seed, bool pressed) { renderStar(g, r, seed, IVORY, 0.0f, true, pressed); }
+} // namespace rvart
+
+namespace rvart {
+/* -------------------------------------------------------------------------- the chrome lever --- */
+namespace {
+struct Lever {
+    V3 A, u;           /* pivot, axis (unit) */
+    float L;
+    /* radius along the lever: the shaft widening, the groove, the cap, its rounded top */
+    inline float radius(float s) const
+    {
+        const float rb = 0.172f * L, rc = 0.226f * L, rg = 0.198f * L, top = 0.05f * L;
+        if (s < 0.72f * L) return 0.10f * L + (rb - 0.10f * L) * (s / (0.72f * L));
+        if (s < 0.77f * L) return rg;
+        if (s < L - top) return rc;
+        float e = (s - (L - top)) / top;
+        return rc - top + top * std::sqrt(juce::jmax(0.0f, 1.0f - e * e));
+    }
+    inline float sdf(V3 p) const
+    {
+        V3 q{ p.x - A.x, p.y - A.y, p.z - A.z };
+        float s = q.x * u.x + q.y * u.y + q.z * u.z;
+        float sc = juce::jlimit(0.0f, L, s);
+        V3 c{ q.x - u.x * sc, q.y - u.y * sc, q.z - u.z * sc };
+        float d = std::sqrt(c.x * c.x + c.y * c.y + c.z * c.z) - radius(sc);
+        if (s > L) d = juce::jmax(d, s - L);
+        if (s < 0.0f) d = juce::jmax(d, -s);
+        return d * 0.8f;
+    }
+};
+}
+
+void chromeLever(juce::Graphics &g, juce::Point<float> c, bool across, float offset, float slotLen, float slotWid)
+{
+    using namespace juce;
+    const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const float Wu = across ? slotLen + 34.0f : slotWid + 44.0f, Hu = across ? slotWid + 44.0f : slotLen + 34.0f;
+    const int W = (int)std::ceil(Wu * sc), H = (int)std::ceil(Hu * sc);
+    const int pq = (int)std::lround(offset * 4.0f);
+    auto &made = get().knobs;
+    const juce::int64 key = ((juce::int64)3 << 60) | ((juce::int64)W << 36) | ((juce::int64)H << 20) | ((juce::int64)across << 19) | (juce::int64)(pq + 4096);
+    auto it = made.find(key);
+    if (it == made.end()) {
+        const float L = 37.0f, depth = 13.0f;
+        /* the top leans to the position: (offset, height) on a lever of length L from a pivot 'depth' under the slot */
+        float off = offset, hgt = std::sqrt(jmax(1.0f, L * L - off * off)) - depth;
+        /* (the whole lever moved toward the eye by its height's tilt: its cap seen right over its position, as in a photo
+           from above) */
+        const float lift = hgt * VIEW_TAN * 0.85f;
+        V3 top{ across ? off : 0.0f, (across ? 0.0f : off) + lift, hgt }, A{ 0.0f, lift, -depth };
+        V3 ax = nrm({ top.x - A.x, top.y - A.y, top.z - A.z });
+        Lever lv{ A, ax, L };
+        const float zmax = hgt + 9.0f;
+        Image img(Image::ARGB, W, H, true);
+        {
+            Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+            const float VT = VIEW_TAN, k3 = std::sqrt(1.0f + VT * VT);
+            const float hl = slotLen * 0.5f, hw = slotWid * 0.5f;
+            auto inSlot = [&](float x, float y) {           /* the opening, its round ends */
+                float a = across ? x : y, b = across ? y : x;
+                float e = jmax(0.0f, std::fabs(a) - (hl - hw));
+                return e * e + b * b < hw * hw;
+            };
+            rows(H, [&](int py) {
+                for (int px = 0; px < W; px++) {
+                    V3 acc{ 0, 0, 0 };
+                    float cov = 0.0f, sh = 0.0f;
+                    for (int sub = 0; sub < 4; sub++) {
+                        float sx = ((float)px + 0.25f + 0.5f * (float)(sub & 1)) / sc - Wu * 0.5f;
+                        float sy = ((float)py + 0.25f + 0.5f * (float)(sub >> 1)) / sc - Hu * 0.5f;
+                        /* the ray: down through (sx, sy + z VT, z) */
+                        float z = zmax;
+                        bool hit = false;
+                        V3 p{};
+                        for (int i = 0; i < 80; i++) {
+                            p = { sx, sy + z * VT, z };
+                            float d = lv.sdf(p);
+                            if (d < 0.02f) { hit = true; break; }
+                            z -= jmax(0.04f, d / k3);
+                            if (z < -depth) break;
+                            if (z < 0.0f && !inSlot(sx, sy)) break;    /* (below the steel: only through the opening) */
+                        }
+                        if (!hit) {
+                            /* the panel round it: the lever's soft shadow (toward the lamp: is it in the way?) */
+                            if (z >= -0.01f || !inSlot(sx, sy)) {
+                                V3 q{ sx, sy, 0.05f };
+                                float vis = 1.0f, t = 0.4f;
+                                for (int i = 0; i < 40 && t < 50.0f; i++) {
+                                    V3 r{ q.x + LAMP.x * t, q.y + LAMP.y * t, q.z + LAMP.z * t };
+                                    float d = lv.sdf(r);
+                                    vis = jmin(vis, 6.0f * d / t);
+                                    if (vis < 0.01f) break;
+                                    t += jmax(0.15f, d);
+                                }
+                                sh += 0.62f * (1.0f - jlimit(0.0f, 1.0f, vis));
+                            }
+                            continue;
+                        }
+                        const float e = 0.05f;
+                        V3 n = nrm({ lv.sdf({ p.x + e, p.y, p.z }) - lv.sdf({ p.x - e, p.y, p.z }), lv.sdf({ p.x, p.y + e, p.z }) - lv.sdf({ p.x, p.y - e, p.z }),
+                                     lv.sdf({ p.x, p.y, p.z + e }) - lv.sdf({ p.x, p.y, p.z - e }) });
+                        /* (the way round the lever: the turning marks run round it) */
+                        float nu = n.x * ax.x + n.y * ax.y + n.z * ax.z;
+                        V3 rad = nrm({ n.x - ax.x * nu, n.y - ax.y * nu, n.z - ax.z * nu });
+                        V3 cs = chrome(n, rad.x, rad.y);
+                        float v = 0.92f;                                  /* (calm chrome: no glare) */
+                        if (p.z < 0.0f) v *= std::exp(p.z / 2.2f) * 0.6f;   /* (inside the slot: in the dark) */
+                        acc = { acc.x + cs.x * v, acc.y + cs.y * v, acc.z + cs.z * v };
+                        cov += 1.0f;
+                    }
+                    V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
+                    float aa = cov / 4.0f, shA = sh / 4.0f;
+                    if (aa <= 0.0f && shA < 0.003f) continue;
+                    *(PixelARGB *)bd.getPixelPointer(px, py) = px4(col, aa, shA);
+                }
+            });
+        }
+        it = made.emplace(key, img).first;
+    }
+    g.setOpacity(1.0f);
+    /* (the picture: the same size it was made at) */
+    g.drawImage(it->second, Rectangle<float>(Wu, Hu).withCentre(c), RectanglePlacement::stretchToFit);
+}
 } // namespace rvart
