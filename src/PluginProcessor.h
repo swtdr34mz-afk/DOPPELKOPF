@@ -1,0 +1,124 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (DOPPELKOPF) */
+/* DOPPELKOPF as a plugin (VST3, AU on the Mac, LV2 and CLAP) and a standalone app: the engine (dsp/Engine.h), its
+ * parameters for the host (automation, saved with the project), the factory programs and the player's own as the host's
+ * programs, MIDI in (notes on their channels, velocity, aftertouch, pitch bend, mod wheel, CC 74, sustain, MPE), the
+ * audio input (EXT on the WAVE switch), the host's tempo and position (the LFOs' clock sync). Four extra mono outputs
+ * carry each channel on its own, as the OUT jacks (off unless the host switches them on). The panel's TRIG buttons and
+ * PANIC come through a small queue. */
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <atomic>
+#include "Engine.h"
+#include "Presets.h"
+#include "SwtdRemote.h"
+
+class DoppelkopfProcessor : public juce::AudioProcessor
+{
+public:
+    DoppelkopfProcessor();
+    ~DoppelkopfProcessor() override = default;
+
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
+    void processBlock(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
+
+    juce::AudioProcessorEditor *createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "DOPPELKOPF"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 12.0; }
+
+    static constexpr int HOST_PROGRAMS = 1024;
+    int getNumPrograms() override { return wrapperType == wrapperType_VST3 ? juce::jmax(HOST_PROGRAMS, programCount()) : programCount(); }
+    int programCount() const { return dk::NFACTORY + (int)userPrograms.size(); }
+    int getCurrentProgram() override { return program; }
+    void setCurrentProgram(int index) override;
+    const juce::String getProgramName(int index) override;
+    void changeProgramName(int, const juce::String &) override {}
+    void getStateInformation(juce::MemoryBlock &destData) override;
+    void setStateInformation(const void *data, int sizeInBytes) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+    juce::RangedAudioParameter *param(int p) const { return params[p]; }
+    int value(int p) const;
+    void setValue(int p, int v);
+
+    enum Cmd { C_TRIG_DOWN, C_TRIG_UP, C_PANIC };
+    void command(Cmd c, int v = 0);
+
+    /* what the engine shows (the panel's lights) */
+    std::atomic<float> envLed[dk::NCH] = {}, lfoLed[dk::NCH] = {};
+    std::atomic<bool> gateLed[dk::NCH] = {}, seqOn[dk::NCH] = {};
+    std::atomic<bool> clockLed{false};
+    std::atomic<float> meter{0.0f};
+    std::atomic<int> keysHeld{0};
+    juce::MidiKeyboardState keyboardState;
+    juce::MidiMessageCollector uiMidi;
+    std::atomic<float> uiScale{0.9f};
+    std::atomic<int> uiView{0};
+    std::atomic<bool> mpeOn{false};
+    std::atomic<bool> uiScaleSet{false};
+
+    juce::String programName() const;
+    void setProgramName(const juce::String &);
+
+    std::vector<dk::Program> userPrograms;
+    std::vector<juce::String> userCategories;
+    std::vector<juce::File> userFiles;
+    static juce::File programFolder();
+    void loadUserPrograms();
+    void rescanUser()
+    {
+        auto cur = getProgramName(program);
+        loadUserPrograms();
+        if (getProgramName(program) != cur)
+            for (int i = programCount(); --i >= 0;)
+                if (getProgramName(i) == cur) {
+                    program = i;
+                    break;
+                }
+        updateHostDisplay(ChangeDetails().withProgramChanged(true));
+    }
+    int writeProgram(const juce::String &name);
+    dk::Program currentProgram() const;
+    bool compare = false;
+    void setCompare(bool on);
+    bool edited() const;
+    void loadSound(const dk::Program &p);
+
+private:
+    dk::Engine engine;
+    juce::RangedAudioParameter *params[dk::NPARAM] = {};
+    int16_t sent[dk::NPARAM] = {};
+    int program = 0;
+    std::vector<float> inBuf, chBuf;
+
+    mutable juce::SpinLock progLock;
+    dk::Program pending, live;
+    std::atomic<bool> pendingSet{false};
+    dk::Program editKept;
+
+    struct Command {
+        int c, v;
+    };
+    juce::AbstractFifo fifo{256};
+    std::array<Command, 256> cmds;
+
+    void handleMidi(const juce::MidiMessage &m);
+    void applyProgram(const dk::Program &p, bool toHost);
+    const dk::Program &storedProgram() const;
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    static void programToXml(const dk::Program &p, juce::XmlElement &x);
+    static bool programFromXml(const juce::XmlElement &x, dk::Program &p);
+
+public:
+    swtd::remote::Remote remote{"DOPPELKOPF", juce::Colour(0xffe9dfc8), this};
+
+private:
+    void setupRemote();
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DoppelkopfProcessor)
+};

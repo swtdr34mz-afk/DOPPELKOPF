@@ -1,0 +1,12 @@
+# Changes
+
+## Unreleased
+- DOPPELKOPF: the first version - a quad analog synthesizer in the spirit of the Vermona PERfourMER MKII: four complete mono synths side by side.
+- Each strip: VCO (sine, triangle, square, saw, noise, the audio input, HI/LO free-running), a 24 dB ladder filter that gets louder as it whistles, ADSR, LFO, VCA (EG, Gate, On).
+- Strips 2-4: hard sync or LFO sync to the strip above, FM from the whole strip above into the pitch or the cutoff.
+- Six playmodes: Mono 1 (unison), Mono 2 (one after another), Duo 1 and 2, Poly 1 and 2 - and a MIDI channel for each strip.
+- TRIG keys with twelve built-in sequences, clock-synced LFOs (host or internal clock), the EDIT page with every setting at once.
+- Each strip on its own output (Ch 1-4), VCM, MPE, the phone remote, a manual and tooltips built in.
+- Windows VST3 and CLAP, Mac VST3, AU, CLAP and Standalone with installer, Linux VST3, LV2, CLAP and Standalone.
+- Panel: more room, every scale clear of lines, tabs and names; columns spread evenly
+- A little more life on the panel: dust, fine lint, dust settled at the knobs' feet
