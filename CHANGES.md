@@ -8,3 +8,5 @@
 - TRIG keys with twelve built-in sequences, clock-synced LFOs (host or internal clock), the EDIT page with every setting at once.
 - Each strip on its own output (Ch 1-4), VCM, MPE, the phone remote, a manual and tooltips built in.
 - Windows VST3 and CLAP, Mac VST3, AU, CLAP and Standalone with installer, Linux VST3, LV2, CLAP and Standalone.
+- Panel: more room, every scale clear of lines, tabs and names; columns spread evenly
+- A little more life on the panel: dust, fine lint, dust settled at the knobs' feet

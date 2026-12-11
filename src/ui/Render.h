@@ -17,7 +17,7 @@ void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px);
 void panelEdge(juce::Graphics &g, juce::Rectangle<float> r);
 /* px: a screen pixel in panel units; played: the knobs worn round most; keepOut: the controls (nothing on them) */
 void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played,
-          const std::vector<juce::Rectangle<float>> &keepOut);
+          const std::vector<juce::Rectangle<float>> &keepOut, const std::vector<juce::Rectangle<float>> &knobs = {});
 
 /* HQ: every knob and button its own, four samples a pixel, the lamp a soft box; SQ: a few of each shared, lighter */
 void setHQ(bool hq);

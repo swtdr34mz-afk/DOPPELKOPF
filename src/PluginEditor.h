@@ -5,7 +5,7 @@
  * MASTER VOLUME). Black powder-coated steel, ivory and khaki star knobs that turn as a whole, chrome slide switches,
  * one amber light. Above the strips: the name, the program's window (the sound's name, or what was touched and its
  * value), the program keys, PHONE and the ?. EDIT and MIDI CH open the settings the original hides behind its TRIG
- * keys, all at once: eight switches and the MIDI channel for each strip, the clock, MPE, VCM. 1640 x 1180, scaled to
+ * keys, all at once: eight switches and the MIDI channel for each strip, the clock, MPE, VCM. 1748 x 1276, scaled to
  * the window: drag the corner. */
 #pragma once
 #include "TipsText.h"
@@ -19,7 +19,7 @@
 class DoppelkopfPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1640, H = 1180;
+    static constexpr int W = 1748, H = 1276;
     explicit DoppelkopfPanel(DoppelkopfProcessor &);
     ~DoppelkopfPanel() override;
     void paint(juce::Graphics &) override;

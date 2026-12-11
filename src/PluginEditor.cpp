@@ -17,14 +17,17 @@ namespace
 constexpr float PI = 3.14159265f;
 constexpr float LG = 1.0f;                      /* (the legends' print factor: one place for all of them) */
 /* the frame: the channel strips' left and right, their tops; the programming section's middle */
-constexpr float FX0 = 34, FX1 = 1372, ROW0 = 108, ROWH = 258, PX = 1502;
-constexpr float TY = 66, BY = 188, MID = 134;               /* (in a strip: the two lines of knobs) */
+constexpr float FX0 = 34, FX1 = 1480, ROW0 = 108, ROWH = 282, PX = 1610;
+constexpr float TY = 66, BY = 204, MID = 144;               /* (in a strip: the two lines of knobs) */
 constexpr float DL = 86, DM = 70, DK = 76, DV = 84, DF = 58;   /* the knobs' sizes: large, middle, khaki, volume, FM */
 /* the strip's columns */
-constexpr float XL = 116, XD1 = 196, XV1 = 262, XV2 = 376, XV3 = 476, XD2 = 546, XF1 = 616, XF2 = 720, XTR = 800,
-                XD3 = 846, XLF = 772, XLW = 806, XLS = 920, XD4 = 1010, XVM = 1042, XPAN = 1124, XVOL = 1212, XD5 = 1264,
-                XJ = 1318;
-constexpr float XEG[4] = {902, 1002, 1102, 1202};
+constexpr float XL = 116, XD1 = 196, XV1 = 262, XV2 = 392, XV3 = 506, XD2 = 570, XF1 = 638, XF2 = 754, XTR = 857,
+                XD3 = 892, XLL = 816, XLW = 852, XLS = 972, XD4 = 1058, XVM = 1093, XPAN = 1195, XVOL = 1308, XD5 = 1372,
+                XJ = 1426;
+/* the EG's four spread evenly over their section */
+constexpr float XEG[4] = {XD3 + (XD5 - XD3) * 0.125f, XD3 + (XD5 - XD3) * 0.375f, XD3 + (XD5 - XD3) * 0.625f, XD3 + (XD5 - XD3) * 0.875f};
+/* the programming column's heights: spread with the strips (they grew taller) */
+inline float MY(float y) { return ROW0 + (y - ROW0) * (4.0f * ROWH) / 1032.0f; }
 inline float rowY(int c) { return ROW0 + ROWH * (float)c; }
 inline float deg(float d) { return d * PI / 180.0f; }
 
@@ -767,16 +770,16 @@ void Panel::build()
         const float y0 = rowY(c), ty = y0 + TY, by = y0 + BY;
         /* the left: channel 1's TRIG LOCK / 440 Hz, the others' SYNC and FM from the one before; TRIG */
         if (c == 0)
-            slide(P_TRIGSW, XL, y0 + 44, true, {TS_LOCK, TS_NORMAL, TS_440});
+            slide(P_TRIGSW, XL, y0 + 50, true, {TS_LOCK, TS_NORMAL, TS_440});
         else {
-            slide(chP(c, C_CHAIN), XL, y0 + 38, true, {CM_VCO, CM_OFF, CM_LFO});
-            knob(chP(c, C_FM), XL, y0 + 120, rvart::IVORY, DF);
+            slide(chP(c, C_CHAIN), XL, y0 + 44, true, {CM_VCO, CM_OFF, CM_LFO});
+            knob(chP(c, C_FM), XL, y0 + 128, rvart::IVORY, DF);
         }
         auto *t = add<Cap>([this, c](bool down) { proc.command(down ? DoppelkopfProcessor::C_TRIG_DOWN : DoppelkopfProcessor::C_TRIG_UP, c); });
-        t->setBounds(juce::Rectangle<float>(40, 40).withCentre({XL - 18, y0 + 212}).toNearestInt());
+        t->setBounds(juce::Rectangle<float>(40, 40).withCentre({XL - 18, y0 + 230}).toNearestInt());
         t->label = "TRIG";
         t->seed = 400 + c;
-        led(XL + 20, y0 + 204, [this, c] { return proc.gateLed[c].load() || proc.seqOn[c].load() ? 1.0f : 0.0f; });
+        led(XL + 20, y0 + 222, [this, c] { return proc.gateLed[c].load() || proc.seqOn[c].load() ? 1.0f : 0.0f; });
         /* VCO */
         knob(chP(c, C_WAVE), XV1, ty, rvart::IVORY, DL, A_WAVE);
         knob(chP(c, C_OCT), XV1, by, rvart::IVORY, DL, A_OCT);
@@ -793,7 +796,7 @@ void Panel::build()
         /* EG */
         const int eg[4] = {C_ATT, C_DEC, C_SUS, C_REL};
         for (int i = 0; i < 4; i++) knob(chP(c, eg[i]), XEG[i], ty, rvart::IVORY, DM);
-        led(XEG[1] + 56, y0 + 16, [this, c] { return proc.envLed[c].load(); });
+        led((XD3 + XD5) * 0.5f + 23.0f + 16.0f, y0 + 14, [this, c] { return proc.envLed[c].load(); });
         /* LFO */
         slide(chP(c, C_LWAVE), XLW, by - 8, false, {LW_SAWSQ, LW_SINE, LW_SH});
         knob(chP(c, C_LSPEED), XLS, by - 1, rvart::KHAKI, DK);
@@ -801,42 +804,42 @@ void Panel::build()
         /* VCA */
         slide(chP(c, C_VMODE), XVM, by - 8, false, {VM_ON, VM_GATE, VM_EG});
         knob(chP(c, C_PAN), XPAN, by, rvart::IVORY, DM);
-        knob(chP(c, C_VOL), XVOL, by, rvart::KHAKI, DV);
+        knob(chP(c, C_VOL), XVOL, by, rvart::KHAKI, DK);
         /* the jacks */
         jack(XJ, ty - 8, "EXT IN / VCO OUT");
         jack(XJ, by - 8, "OUT / INSERT");
     }
     /* the programming section */
-    led(PX + 44, 136, [] { return 1.0f; });
-    knob(P_MTUNE, PX, 190, rvart::KHAKI, DV);
-    knob(P_SELECT, PX, 516, rvart::IVORY, 78, selectAngles());
+    led(PX + 44, MY(136), [] { return 1.0f; });
+    knob(P_MTUNE, PX, MY(190), rvart::KHAKI, DV);
+    knob(P_SELECT, PX, MY(516), rvart::IVORY, 78, selectAngles());
     auto *ed = add<Cap>([this](bool down) { if (!down) showEdit(true); });
-    ed->setBounds(juce::Rectangle<float>(40, 40).withCentre({PX - 34, 648}).toNearestInt());
+    ed->setBounds(juce::Rectangle<float>(40, 40).withCentre({PX - 34, MY(648)}).toNearestInt());
     ed->label = "EDIT";
     ed->seed = 501;
     auto *mc = add<Cap>([this](bool down) { if (!down) showEdit(true); });
-    mc->setBounds(juce::Rectangle<float>(40, 40).withCentre({PX + 34, 648}).toNearestInt());
+    mc->setBounds(juce::Rectangle<float>(40, 40).withCentre({PX + 34, MY(648)}).toNearestInt());
     mc->label = "MIDI CH";
     mc->seed = 502;
-    led(PX - 34, 620, [this] { return proc.clockLed.load() ? 1.0f : 0.0f; });
-    led(PX + 34, 620, [this] { return proc.keysHeld.load() > 0 ? 0.8f : 0.0f; });
-    knob(P_PLAYMODE, PX, 784, rvart::IVORY, DV, A_PLAY);
-    knob(P_MVOL, PX, 940, rvart::KHAKI, 90);
-    jack(PX, 1066, "HEADPHONES");
+    led(PX - 34, MY(620), [this] { return proc.clockLed.load() ? 1.0f : 0.0f; });
+    led(PX + 34, MY(620), [this] { return proc.keysHeld.load() > 0 ? 0.8f : 0.0f; });
+    knob(P_PLAYMODE, PX, MY(784), rvart::IVORY, DV, A_PLAY);
+    knob(P_MVOL, PX, MY(940), rvart::KHAKI, 90);
+    jack(PX, MY(1066), "HEADPHONES");
     /* the header: the program's window and keys, PHONE */
     auto *win = add<Window>(*this);
-    win->setBounds(860, 26, 400, 56);
+    win->setBounds(968, 26, 400, 56);
     window = win;
     auto *pv = add<TextKey>(juce::String::fromUTF8("\xe2\x97\x80"), [this] { stepProgram(-1); });
-    pv->setBounds(816, 34, 40, 40);
+    pv->setBounds(924, 34, 40, 40);
     pv->tipLabel = "PROGRAM DOWN";
     auto *nx = add<TextKey>(juce::String::fromUTF8("\xe2\x96\xb6"), [this] { stepProgram(1); });
-    nx->setBounds(1264, 34, 40, 40);
+    nx->setBounds(1372, 34, 40, 40);
     nx->tipLabel = "PROGRAM UP";
     auto *sv = add<TextKey>("SAVE", [this] { writeDialog(); });
-    sv->setBounds(1310, 34, 66, 40);
+    sv->setBounds(1418, 34, 66, 40);
     auto *ph = add<TextKey>("PHONE", [] {});
-    ph->setBounds(1436, 34, 80, 40);
+    ph->setBounds(1544, 34, 80, 40);
     ph->onClick = [this, ph] { proc.remote.showPanel(*this, ph->getBounds()); };
     phoneR = ph->getBounds().toFloat();
 }
@@ -844,12 +847,74 @@ void Panel::build()
 /* ----------------------------------------------------------------------------- the picture --- */
 namespace
 {
+/* the layout's own check (DOPPELKOPF_LAYCHECK): every scale ring, legend, tab and line of the panel noted as it is
+ * drawn, then measured against each other, so that nothing touches (a tick on a line, a tab on a scale) */
+namespace lay {
+struct Ring { juce::Point<float> c; float r, span; };
+struct Box { juce::Rectangle<float> r; juce::String name; bool tab; };
+struct Rec { std::vector<Ring> rings; std::vector<Box> boxes; std::vector<juce::Line<float>> lines; };
+Rec *rec = nullptr;
+void line(juce::Graphics &g, float x1, float y1, float x2, float y2, float lw)
+{
+    g.drawLine(x1, y1, x2, y2, lw);
+    if (rec) rec->lines.push_back({x1, y1, x2, y2});
+}
+float distTo(juce::Rectangle<float> r, juce::Point<float> p, juce::Point<float> *near = nullptr)
+{
+    juce::Point<float> q(juce::jlimit(r.getX(), r.getRight(), p.x), juce::jlimit(r.getY(), r.getBottom(), p.y));
+    if (near) *near = q;
+    return p.getDistanceFrom(q);
+}
+bool hits(juce::Line<float> l, juce::Rectangle<float> r)
+{
+    for (int i = 0; i <= 40; i++)
+        if (r.contains(l.getPointAlongLineProportionally((float)i / 40.0f))) return true;
+    return false;
+}
+int report(const Rec &R)
+{
+    int bad = 0;
+    auto say = [&](const juce::String &m) { std::fprintf(stderr, "LAYOUT: %s\n", m.toRawUTF8()); bad++; };
+    auto where = [](juce::Point<float> c) { return "(" + juce::String((int)c.x) + "," + juce::String((int)c.y) + ")"; };
+    for (auto &k : R.rings) {
+        for (auto &l : R.lines) {
+            juce::Point<float> q;
+            float d = l.getDistanceFromPoint(k.c, q);
+            if (d < k.r + 1.0f + 8.0f) say("scale " + where(k.c) + " r" + juce::String(k.r, 0) + " is " + juce::String(d - k.r - 1.0f, 1) + " from a line");
+        }
+        for (auto &b : R.boxes) {
+            juce::Point<float> q;
+            float d = distTo(b.r, k.c, &q);
+            float ang = std::atan2(q.x - k.c.x, -(q.y - k.c.y)) * 180.0f / 3.14159f;
+            if (std::fabs(ang) > k.span + 8.0f && !b.tab) continue;    /* (in the scale's open bottom: its own name) */
+            if (d < k.r + (b.tab ? 8.0f : 3.0f)) say("scale " + where(k.c) + " touches '" + b.name + "' (" + juce::String(d - k.r, 1) + ")");
+        }
+        for (auto &o : R.rings)
+            if (&o < &k && o.r > 4.0f && k.r > 4.0f && o.c.getDistanceFrom(k.c) < o.r + k.r + 6.0f)
+                say("scales " + where(k.c) + " and " + where(o.c) + " too close");
+    }
+    for (auto &b : R.boxes) {
+        if (!b.tab)
+            for (auto &l : R.lines)
+                if (hits(l, b.r.expanded(4.0f))) say("'" + b.name + "' " + where(b.r.getCentre()) + " on a line");
+        for (auto &o : R.boxes)
+            if (&o < &b && o.r.expanded(1.0f).intersects(b.r)) say("'" + b.name + "' and '" + o.name + "' overlap");
+    }
+    return bad;
+}
+} // namespace lay
 void legend(juce::Graphics &g, const juce::String &t, float cx, float y, float size = 13.0f, float w = 120.0f,
             juce::Justification j = juce::Justification::centred)
 {
     g.setColour(col::legend);
     g.setFont(font(Face::label, size * LG));
     g.drawFittedText(t, juce::Rectangle<float>(cx - w * 0.5f, y, w, size * 1.4f).toNearestInt(), j, 1, 0.82f);
+    if (lay::rec) {
+        float tw = juce::jmin(w, textWidth(font(Face::label, size * LG), t)), x = cx - w * 0.5f;
+        if (j.testFlags(juce::Justification::horizontallyCentred)) x = cx - tw * 0.5f;
+        else if (j.testFlags(juce::Justification::right)) x = cx + w * 0.5f - tw;
+        lay::rec->boxes.push_back({{x, y + size * 0.2f, tw, size * 1.0f}, t, false});
+    }
 }
 /* the scale round a knob: fine ticks over its sweep, a dot at its start (at the top for the ones with a middle) */
 void scale(juce::Graphics &g, float x, float y, float capD, bool bipolar, float span = 150.0f, int n = 31)
@@ -862,16 +927,21 @@ void scale(juce::Graphics &g, float x, float y, float capD, bool bipolar, float 
         float rr = lng ? r1 + 3.0f : r1;
         g.drawLine(x + r0 * std::sin(a), y - r0 * std::cos(a), x + rr * std::sin(a), y - rr * std::cos(a), 1.15f);
     }
-    float a = bipolar ? 0.0f : deg(-span);
-    float rd = bipolar ? r1 + 7.0f : r1 + 4.5f;
-    if (!bipolar) a -= deg(7.0f);              /* (the start's dot just past the first tick, clear of the name below) */
-    g.fillEllipse(juce::Rectangle<float>(4.4f, 4.4f).withCentre({x + rd * std::sin(a), y - rd * std::cos(a)}));
+    if (lay::rec && n > 2) lay::rec->rings.push_back({{x, y}, r1 + 3.6f, span});
+}
+/* two small names by a scale's open ends (left and right, outside the ticks) */
+void endNames(juce::Graphics &g, float x, float y, float capD, const juce::String &l, const juce::String &r, float size)
+{
+    const float rr = capD * 0.5f + 12.6f + 15.0f, cx = 0.707f * rr, cy = 0.707f * rr;
+    legend(g, l, x - cx, y + cy - 0.7f * size, size, 34);
+    legend(g, r, x + cx, y + cy - 0.7f * size, size, 34);
 }
 /* the small waveform pictures */
 void glyph(juce::Graphics &g, int kind, juce::Point<float> c, float s)
 {
     juce::Path p;
     const float w = s, h = s * 0.62f, x0 = c.x - w * 0.5f, y0 = c.y - h * 0.5f;
+    if (lay::rec) lay::rec->boxes.push_back({{x0, y0, w, h}, "glyph " + juce::String(kind), false});
     switch (kind) {
     case 0:   /* sine */
         for (int i = 0; i <= 20; i++) {
@@ -905,6 +975,7 @@ void tab(juce::Graphics &g, const juce::String &t, float cx, float y, float w = 
     auto r = juce::Rectangle<float>(w, 20.0f).withCentre({cx, y});
     g.setColour(col::line);
     g.fillRoundedRectangle(r, 6.0f);
+    if (lay::rec) lay::rec->boxes.push_back({r, "tab " + t, true});
     g.setColour(col::ink);
     g.setFont(font(Face::label, 14.0f * LG).italicised());
     g.drawText(t, r, juce::Justification::centred);
@@ -913,6 +984,7 @@ void pill(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r)
 {
     g.setColour(col::line);
     g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+    if (lay::rec) lay::rec->boxes.push_back({r, "pill " + t, false});
     g.setColour(col::ink);
     g.setFont(font(Face::label, 12.5f * LG));
     g.drawText(t, r, juce::Justification::centred);
@@ -924,6 +996,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     using namespace juce;
     auto face = Rectangle<float>(0, 0, (float)W, (float)H);
     drawPanelFace(g, face, sc);
+    lay::Rec rec;
+    static const bool check = std::getenv("DOPPELKOPF_LAYCHECK") != nullptr;
+    if (check) lay::rec = &rec;
     /* the name: DOPPEL in the print's white, KOPF in the light's amber; what it is beside it */
     {
         g.setFont(font(Face::title, 46.0f));
@@ -946,6 +1021,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         auto frame = Rectangle<float>(FX0, y0, FX1 - FX0, ROWH);
         g.setColour(col::line);
         g.drawRoundedRectangle(frame.reduced(lw * 0.5f), 14.0f, lw);
+        if (lay::rec)
+            for (auto e : {Line<float>(FX0, y0 + 1, FX1, y0 + 1), Line<float>(FX0, y1 - 1, FX1, y1 - 1), Line<float>(FX0 + 1, y0, FX0 + 1, y1), Line<float>(FX1 - 1, y0, FX1 - 1, y1)})
+                lay::rec->lines.push_back(e);
         /* the number's tab in the top left corner */
         auto nt = Rectangle<float>(FX0, y0, 34, 34);
         Path tp;
@@ -957,35 +1035,34 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         szoom::record(frame, nt);
         g.setColour(col::line);
         /* the dividers */
-        g.drawLine(XD1, y0 + 8, XD1, y1 - 8, lw);
-        g.drawLine(XD2, y0 + 8, XD2, y1 - 8, lw);
-        g.drawLine(XD3, y0 + 8, XD3, mid, lw);
-        g.drawLine(XLF - 18, mid, XD5 - 18, mid, lw);
-        g.drawLine(XLF - 18, mid, XLF - 18, y1 - 8, lw);
-        g.drawLine(XD4, mid, XD4, y1 - 8, lw);
-        g.drawLine(XD5, y0 + 8, XD5, y1 - 8, lw);
+        lay::line(g, XD1, y0 + 8, XD1, y1 - 8, lw);
+        lay::line(g, XD2, y0 + 8, XD2, y1 - 8, lw);
+        lay::line(g, XD3, y0 + 8, XD3, mid, lw);
+        lay::line(g, XLL, mid, XD5, mid, lw);
+        lay::line(g, XLL, mid, XLL, y1 - 8, lw);
+        lay::line(g, XD4, mid, XD4, y1 - 8, lw);
+        lay::line(g, XD5, y0 + 8, XD5, y1 - 8, lw);
         tab(g, "VCO", (XD1 + XD2) * 0.5f, y0, 54);
         tab(g, "VCF", (XD2 + XD3) * 0.5f, y0, 54);
         tab(g, "EG", (XD3 + XD5) * 0.5f, y0, 46);
-        tab(g, "LFO", XLW + 34, mid, 54);
-        tab(g, "VCA", XVM + 36, mid, 54);
+        tab(g, "LFO", XLW + 8, mid, 54);
+        tab(g, "VCA", XVM + 8, mid, 54);
         /* the left */
         if (c == 0) {
-            legend(g, "TRIG LOCK", XL - 28, y0 + 64, 11.5f, 80);
-            legend(g, "440Hz", XL + 32, y0 + 64, 11.5f, 60);
+            legend(g, "TRIG LOCK", XL - 28, y0 + 70, 11.5f, 80);
+            legend(g, "440Hz", XL + 32, y0 + 70, 11.5f, 60);
         } else {
-            legend(g, "VCO", XL - 32, y0 + 4, 11.5f, 40);
-            legend(g, "OFF", XL, y0 + 4, 11.5f, 40);
-            pill(g, "LFO", Rectangle<float>(36, 16).withCentre({XL + 34, y0 + 12}));
-            pill(g, String(c) + " SYNC", Rectangle<float>(64, 17).withCentre({XL - 10, y0 + 66}));
-            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 38, y0 + 58, 12.0f, 40);
-            scale(g, XL, y0 + 120, DF, true);
-            legend(g, "VCO", XL - 40, y0 + 142, 11.5f, 40);
-            legend(g, "VCF", XL + 40, y0 + 142, 11.5f, 40);
-            pill(g, String(c) + " FM", Rectangle<float>(54, 17).withCentre({XL - 10, y0 + 174}));
-            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 32, y0 + 166, 12.0f, 40);
+            legend(g, "VCO", XL - 32, y0 + 10, 11.5f, 40);
+            legend(g, "OFF", XL, y0 + 10, 11.5f, 40);
+            pill(g, "LFO", Rectangle<float>(36, 16).withCentre({XL + 34, y0 + 18}));
+            pill(g, String(c) + " SYNC", Rectangle<float>(64, 17).withCentre({XL - 10, y0 + 72}));
+            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 38, y0 + 64, 12.0f, 40);
+            scale(g, XL, y0 + 128, DF, true);
+            endNames(g, XL, y0 + 128, DF, "VCO", "VCF", 11.5f);
+            pill(g, String(c) + " FM", Rectangle<float>(54, 17).withCentre({XL - 10, y0 + 190}));
+            legend(g, juce::String::fromUTF8("\xe2\x96\xb6 ") + String(c + 1), XL + 32, y0 + 182, 12.0f, 40);
         }
-        legend(g, "TRIG", XL - 18, y0 + 232, 12.0f, 60);
+        legend(g, "TRIG", XL - 18, y0 + 250, 12.0f, 60);
         /* VCO */
         for (int i = 0; i < 6; i++) {
             float a = deg(A_WAVE[(size_t)i]), rr = DL * 0.5f + 14.0f;
@@ -997,7 +1074,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         const char *oct[6] = {"4'", "8'", "16'", "32'", "HI", "LO"};
         for (int i = 0; i < 6; i++) {
             float a = deg(A_OCT[(size_t)i]), rr = DL * 0.5f + 12.0f;
-            legend(g, oct[i], XV1 + rr * std::sin(a), by - rr * std::cos(a) - 7.0f, 11.0f, 30);
+            legend(g, oct[i], XV1 + rr * std::sin(a) + (i == 5 ? 7.0f : 0.0f), by - rr * std::cos(a) - 7.0f - (i == 5 ? 3.0f : 0.0f), 11.0f, 30);   /* (LO a hair up and out, clear of OCTAVE) */
         }
         legend(g, "OCTAVE", XV1, by + 46, 13.0f);
         scale(g, XV2, ty, DM, false);
@@ -1007,8 +1084,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         scale(g, XV3, ty, DM, true);
         legend(g, "EG INT", XV3, ty + 44, 13.0f);
         scale(g, XV3, by, DM, true);
-        legend(g, "FRQ", XV3 - 42, by + 26, 10.5f, 34);
-        legend(g, "PWM", XV3 + 42, by + 26, 10.5f, 34);
+        endNames(g, XV3, by, DM, "FRQ", "PWM", 10.5f);
         legend(g, "LFO INT", XV3, by + 44, 13.0f);
         /* VCF */
         scale(g, XF1, ty, DL, false);
@@ -1043,6 +1119,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             Path arc;
             arc.addCentredArc(XLS, by - 1, rr, rr, 0.0f, deg(-140.0f), deg(140.0f), true);
             g.strokePath(arc, PathStrokeType(4.0f));
+            if (lay::rec) lay::rec->rings.push_back({{XLS, by - 1}, rr + 2.0f, 140.0f});
             g.setColour(col::ink);
             for (int i = 1; i < 8; i++) {
                 float a = deg(-140.0f + 280.0f * (float)i / 8.0f);
@@ -1050,8 +1127,8 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             }
             scale(g, XLS, by - 1, DK + 18.0f, false, 140.0f, 2);
             if (c > 0) {
-                pill(g, "0", Rectangle<float>(22, 14).withCentre({XLS - 52, by + 34}));
-                pill(g, "180", Rectangle<float>(30, 14).withCentre({XLS + 54, by + 34}));
+                pill(g, "0", Rectangle<float>(22, 14).withCentre({XLS - 56, by + 34}));
+                pill(g, "180", Rectangle<float>(30, 14).withCentre({XLS + 58, by + 34}));
                 legend(g, "PHASE / SPEED", XLS, by + 44, 13.0f, 110);
             } else
                 legend(g, "SPEED", XLS, by + 44, 13.0f, 70);
@@ -1063,71 +1140,77 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         legend(g, "MODE", XVM, by + 44, 13.0f, 60);
         scale(g, XPAN, by, DM, true);
         legend(g, "PAN", XPAN, by + 44, 13.0f);
-        scale(g, XVOL, by, DV, false);
-        legend(g, "VOLUME", XVOL, by + 48, 13.0f);
+        scale(g, XVOL, by, DK, false);
+        legend(g, "VOLUME", XVOL, by + 44, 13.0f);
         /* the jacks */
         legend(g, "EXT IN / VCO OUT", XJ, ty + 24, 11.5f, 110);
         legend(g, "OUT / INSERT", XJ, by + 24, 11.5f, 110);
     }
     /* the programming section (its zoom: a click on MASTER TUNE) */
-    szoom::record(Rectangle<float>(1384, 110, 240, 1040), Rectangle<float>(PX - 70, 244, 140, 20));
-    scale(g, PX, 190, DV, true);
-    legend(g, "MASTER TUNE", PX, 244, 13.0f, 140);
+    szoom::record(Rectangle<float>(PX - 118, 110, 240, (float)H - 140), Rectangle<float>(PX - 70, MY(244), 140, 20));
+    scale(g, PX, MY(190), DV, true);
+    legend(g, "MASTER TUNE", PX, MY(244), 13.0f, 140);
     {
         const char *ed[10] = {"PITCH BENDER (VCO)", "MODULATION WHEEL (PWM)", "AFTER TOUCH (VCF)", "VELOCITY (VCA EG)", "AUTO GLIDE",
                               "LEGATO", "LFO WAVE 1: SQUARE", "LFO MIDI CLOCK SYNC", "INTERNAL MIDI CLOCK", "MIDI CLOCK TEMPO (TAP)"};
-        float y = 268.0f;
+        float y = MY(268.0f);
         for (int i = 0; i < 10; i++) {
             if (i == 8) y += 8.0f;
-            pill(g, String(i + 1), Rectangle<float>(18, 13).withCentre({1406, y + 7}));
+            pill(g, String(i + 1), Rectangle<float>(18, 13).withCentre({PX - 96, y + 7}));
             g.setColour(col::legend);
             g.setFont(font(Face::label, 10.5f * LG));
-            g.drawText(ed[i], Rectangle<float>(1418, y, 200, 14), Justification::centredLeft);
+            g.drawText(ed[i], Rectangle<float>(PX - 84, y, 200, 14), Justification::centredLeft);
             y += 14.5f;
         }
         /* the dashed line from the list down to EDIT */
         g.setColour(col::line);
         float dash[] = {5.0f, 4.0f};
-        g.drawDashedLine(Line<float>(1394, 278, 1394, 682), dash, 2, 1.2f);
-        g.drawDashedLine(Line<float>(1394, 682, PX - 58, 682), dash, 2, 1.2f);
+        g.drawDashedLine(Line<float>(PX - 108, MY(278), PX - 108, MY(682)), dash, 2, 1.2f);
+        g.drawDashedLine(Line<float>(PX - 108, MY(682), PX - 58, MY(682)), dash, 2, 1.2f);
     }
     {
         auto an = selectAngles();
         for (int i = 0; i < 16; i++) {
             float a = deg(an[(size_t)i]), rr = 39.0f + 18.0f;
-            legend(g, String(i + 1), PX + rr * std::sin(a), 516 - rr * std::cos(a) - 8.0f, 11.5f, 26);
+            legend(g, String(i + 1), PX + rr * std::sin(a), MY(516) - rr * std::cos(a) - 8.0f, 11.5f, 26);
         }
-        legend(g, "SELECT / SEQ", PX, 584, 13.0f, 140);
+        legend(g, "SELECT / SEQ", PX, MY(584), 13.0f, 140);
     }
-    pill(g, "EDIT", Rectangle<float>(46, 16).withCentre({PX - 34, 682}));
-    legend(g, "MIDI CH", PX + 34, 673, 12.5f, 70);
+    pill(g, "EDIT", Rectangle<float>(46, 16).withCentre({PX - 34, MY(682)}));
+    legend(g, "MIDI CH", PX + 34, MY(673), 12.5f, 70);
     {
         const char *pm[6] = {"M1", "M2", "D1", "D2", "P1", "P2"};
         for (int i = 0; i < 6; i++) {
             float a = deg(A_PLAY[(size_t)i]), rr = DV * 0.5f + 22.0f;
-            legend(g, pm[i], PX + rr * std::sin(a), 784 - rr * std::cos(a) - 8.0f, 11.5f, 30);
+            legend(g, pm[i], PX + rr * std::sin(a), MY(784) - rr * std::cos(a) - 8.0f, 11.5f, 30);
         }
-        legend(g, "PLAYMODE", PX, 836, 13.0f, 140);
+        legend(g, "PLAYMODE", PX, MY(836), 13.0f, 140);
     }
-    scale(g, PX, 940, 90, false);
-    legend(g, "MASTER VOLUME", PX, 994, 13.0f, 150);
-    legend(g, "HEADPHONES", PX, 1092, 12.0f, 150);
+    scale(g, PX, MY(940), 90, false);
+    legend(g, "MASTER VOLUME", PX, MY(994), 13.0f, 150);
+    legend(g, "HEADPHONES", PX, MY(1092), 12.0f, 150);
     /* the maker's tag: a worn sticker bottom right */
     {
         Graphics::ScopedSaveState ss(g);
-        g.addTransform(AffineTransform::rotation(-0.018f, 1530, 1146));
-        drawTag(g, Rectangle<float>(1446, 1126, 166, 38), col::legend.withAlpha(0.92f), RectanglePlacement::centred);
+        g.addTransform(AffineTransform::rotation(-0.018f, PX + 28, (float)H - 34));
+        drawTag(g, Rectangle<float>(PX - 56, (float)H - 54, 166, 38), col::legend.withAlpha(0.92f), RectanglePlacement::centred);
     }
     for (Point<float> s : {Point<float>(16, 16), Point<float>((float)W - 16, 16), Point<float>(16, (float)H - 16), Point<float>((float)W - 16, (float)H - 16),
                            Point<float>(16, (float)H * 0.5f), Point<float>((float)W - 16, (float)H * 0.5f)})
         drawScrew(g, s, 5.0f);
     drawPanelEdge(g, face);
     /* a few years on stage: dust and smudges between the controls, never on them */
-    std::vector<Rectangle<float>> keepOut;
+    std::vector<Rectangle<float>> keepOut, knobs;
     for (auto *c : getChildren())
-        if (c->isVisible())
-            keepOut.push_back(c->getBounds().toFloat());
-    rvart::wear(g, face, 1.0f / sc, {{XF1, rowY(0) + TY}, {XF1, rowY(1) + TY}, {XVOL, rowY(0) + BY}, {PX, 940}, {XEG[3], rowY(0) + TY}}, keepOut);
+        if (c->isVisible()) {
+            if (auto *k = dynamic_cast<Knob *>(c)) knobs.push_back(k->cap() + k->getPosition().toFloat());   /* (round: dust may lie at its foot) */
+            else keepOut.push_back(c->getBounds().toFloat());
+        }
+    if (check) {
+        lay::rec = nullptr;
+        std::fprintf(stderr, "LAYOUT: %d problems\n", lay::report(rec));
+    }
+    rvart::wear(g, face, 1.0f / sc, {{XF1, rowY(0) + TY}, {XF1, rowY(1) + TY}, {XVOL, rowY(0) + BY}, {PX, MY(940)}, {XEG[3], rowY(0) + TY}}, keepOut, knobs);
 }
 
 void Panel::paint(juce::Graphics &g)

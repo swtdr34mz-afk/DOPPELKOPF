@@ -268,7 +268,7 @@ void panelEdge(juce::Graphics &g, juce::Rectangle<float> r)
 }
 
 void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played,
-          const std::vector<juce::Rectangle<float>> &keepOut)
+          const std::vector<juce::Rectangle<float>> &keepOut, const std::vector<juce::Rectangle<float>> &knobs)
 {
     /* A few years of careful use on the black: gentle, a looked-after instrument. The satin rubbed a hair glossier round
      * the knobs played most, a few hazy finger marks where the hands rest, fine hairline scratches that only show where
@@ -278,7 +278,40 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
     auto P = [&](float mx, float my) { return Point<float>(r.getX() + mx * r.getWidth(), r.getY() + my * r.getHeight()); };
     auto clear = [&](Point<float> p, float rr) {
         for (auto &k : keepOut) if (k.expanded(rr).contains(p)) return false;
+        for (auto &k : knobs) if (p.getDistanceFrom(k.getCentre()) < k.getWidth() * 0.53f + rr) return false;
         return true;
+    };
+    /* a mote: grey fluff, lit on the lamp's side, a hair of shadow on the other */
+    auto mote = [&](Point<float> c, float s, float a) {
+        Point<float> l(LX, LY);
+        g.setColour(Colours::black.withAlpha(0.35f * a));
+        g.fillEllipse(Rectangle<float>(s * 1.1f, s).withCentre(c - l * (s * 0.45f)));
+        g.setColour(Colour(0xffc8c4ba).withAlpha(a));
+        g.fillEllipse(Rectangle<float>(s, s * (0.6f + 0.6f * rnd.nextFloat())).withCentre(c));
+        if (s > px * 1.3f) {
+            g.setColour(Colours::white.withAlpha(0.5f * a));
+            g.fillEllipse(Rectangle<float>(s * 0.4f, s * 0.4f).withCentre(c + l * (s * 0.22f)));
+        }
+    };
+    /* a fibre: a fine hair of lint, lying in loose curves, its ends thinning out */
+    auto fibre = [&](Point<float> a, float len, float alpha) {
+        Path f;
+        f.startNewSubPath(a);
+        float ang = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 2.4f;
+        auto q = a;
+        int segs = 3 + rnd.nextInt(3);
+        for (int k = 0; k < segs; k++) {
+            ang += bend / (float)segs + (rnd.nextFloat() - 0.5f) * 0.9f;
+            auto c1 = q + Point<float>(std::cos(ang), std::sin(ang)) * (len / (float)segs * 0.5f);
+            ang += (rnd.nextFloat() - 0.5f) * 0.6f;
+            q = c1 + Point<float>(std::cos(ang), std::sin(ang)) * (len / (float)segs * 0.5f);
+            f.quadraticTo(c1, q);
+        }
+        Point<float> l(LX, LY);
+        g.setColour(Colours::black.withAlpha(0.3f * alpha));
+        g.strokePath(f, PathStrokeType(px * 0.9f, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation(-l * px * 0.7f));
+        g.setColour(Colour(0xffd2cdc2).withAlpha(alpha));
+        g.strokePath(f, PathStrokeType(px * (0.55f + 0.35f * rnd.nextFloat()), PathStrokeType::curved, PathStrokeType::rounded));
     };
     /* round the knobs played most: the satin a hair glossier in a ring (the knob covers its middle) */
     for (auto c : played) {
@@ -289,7 +322,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.fillEllipse(Rectangle<float>(rr * 2.6f, rr * 2.6f).withCentre(c));
     }
     /* hazy finger marks where the hands rest: a faint grey sheen, a print's arcs barely there */
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 11; i++) {
         Point<float> c;
         int tries = 0;
         do c = P(0.04f + 0.92f * rnd.nextFloat(), 0.12f + 0.82f * rnd.nextFloat());
@@ -298,18 +331,18 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         float w = 14.0f + rnd.nextFloat() * 16.0f, h = w * (0.65f + 0.3f * rnd.nextFloat());
         Graphics::ScopedSaveState ss(g);
         g.addTransform(AffineTransform::rotation(rnd.nextFloat() * 3.14f, c.x, c.y));
-        g.setGradientFill(ColourGradient(Colour(0xffb8b4aa).withAlpha(0.028f), c.x, c.y, Colour(0xffb8b4aa).withAlpha(0.0f), c.x + w * 0.5f, c.y, true));
+        g.setGradientFill(ColourGradient(Colour(0xffb8b4aa).withAlpha(0.04f + 0.025f * rnd.nextFloat()), c.x, c.y, Colour(0xffb8b4aa).withAlpha(0.0f), c.x + w * 0.5f, c.y, true));
         g.fillEllipse(c.x - w * 0.5f, c.y - h * 0.5f, w, h);
         for (int k = 0; k < 8; k++) {
             float rr = h * (0.12f + 0.045f * (float)k);
             Path arc;
             arc.addCentredArc(c.x, c.y + h * 0.15f, rr * 1.25f, rr, 0.0f, -1.3f, 1.3f, true);
-            g.setColour(Colours::white.withAlpha(0.016f));
+            g.setColour(Colours::white.withAlpha(0.02f));
             g.strokePath(arc, PathStrokeType(px * 0.8f));
         }
     }
     /* fine hairline scratches: most are lost in the black, a few catch the lamp */
-    for (int i = 0; i < 90; i++) {
+    for (int i = 0; i < 150; i++) {
         auto a = P(rnd.nextFloat(), rnd.nextFloat());
         float len = rnd.nextFloat() < 0.85f ? 4.0f + rnd.nextFloat() * 18.0f : 26.0f + rnd.nextFloat() * 60.0f;
         if (!clear(a, 3.0f)) continue;
@@ -351,22 +384,32 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.setGradientFill(ColourGradient(Colour(0xff9a9b98), c.x - s, c.y - s, Colour(0xff4a4b49), c.x + s, c.y + s, false));
         g.fillPath(chip);
     }
-    /* dust: a few grey specks, gathered along the edges and in the corners (the middle is wiped) */
-    const int n = (int)(r.getWidth() * r.getHeight() * 0.00035f);
+    /* dust: grey specks all over the plate, thicker along the edges and in the corners, some catching the lamp */
+    const int n = (int)(r.getWidth() * r.getHeight() * 0.0009f);
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat(), v = rnd.nextFloat();
-        if (rnd.nextFloat() < 0.6f) {
+        if (rnd.nextFloat() < 0.5f) {
             int e = rnd.nextInt(4);
-            if (e == 0) u = rnd.nextFloat() * rnd.nextFloat() * 0.04f;
-            else if (e == 1) u = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.04f;
-            else if (e == 2) v = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.06f;
-            else v = rnd.nextFloat() * rnd.nextFloat() * 0.03f;
+            if (e == 0) u = rnd.nextFloat() * rnd.nextFloat() * 0.05f;
+            else if (e == 1) u = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.05f;
+            else if (e == 2) v = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.07f;
+            else v = rnd.nextFloat() * rnd.nextFloat() * 0.04f;
         }
         auto c = P(u, v);
         if (!clear(c, 1.0f)) continue;
-        float s = px * (0.7f + 1.4f * rnd.nextFloat() * rnd.nextFloat());
-        g.setColour(Colour(0xffc8c4ba).withAlpha(0.10f + 0.22f * rnd.nextFloat()));
-        g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
+        float big = rnd.nextFloat();
+        float s = std::max(px * 0.9f, 0.35f + 1.0f * big * big + (big > 0.96f ? 1.2f : 0.0f));
+        mote(c, s, 0.16f + 0.34f * rnd.nextFloat());
+    }
+    /* lint: fine hairs lying about, more of them near the edges */
+    for (int i = 0; i < 120; i++) {
+        float u = rnd.nextFloat(), v = rnd.nextFloat();
+        if (rnd.nextFloat() < 0.45f) { if (rnd.nextBool()) v = rnd.nextBool() ? rnd.nextFloat() * 0.05f : 1.0f - rnd.nextFloat() * 0.07f;
+                                       else u = rnd.nextBool() ? rnd.nextFloat() * 0.05f : 1.0f - rnd.nextFloat() * 0.05f; }
+        auto a = P(u, v);
+        float len = rnd.nextFloat() < 0.85f ? 4.0f + rnd.nextFloat() * 10.0f : 16.0f + rnd.nextFloat() * 16.0f;
+        if (!clear(a, len * 0.6f)) continue;
+        fibre(a, len, 0.26f + 0.30f * rnd.nextFloat());
     }
 }
 
@@ -922,6 +965,60 @@ static std::atomic<bool> fastRender{ false };
 static float tintR = 1.0f, tintG = 1.0f, tintB = 1.0f;
 void setTint(float r, float g, float b) { tintR = r; tintG = g; tintB = b; }
 void setFastRender(bool fast) { fastRender.store(fast); }
+/* a knob's life on the panel and on its top: dust settled at its foot where no cloth reaches (the near side only: the far
+ * one is behind it), now and then a hair caught at its skirt; a few motes on its top, turning with it, sometimes a hair */
+static void knobDust(juce::Graphics &g, juce::Point<float> c, float d, float topLift, Tone tone, float angle, int seed)
+{
+    using namespace juce;
+    Random rnd(seed * 31 + 977);
+    const float R = d * 0.5f;
+    for (int i = 0, m = 5 + rnd.nextInt(14); i < m; i++) {
+        float aa = 1.75f + rnd.nextFloat() * 2.8f, u = rnd.nextFloat();
+        auto p = c.getPointOnCircumference(R * (1.05f + 0.3f * u * u), aa);
+        float s = d * (0.009f + 0.02f * rnd.nextFloat() * rnd.nextFloat());
+        g.setColour(Colours::black.withAlpha(0.3f));
+        g.fillEllipse(Rectangle<float>(s * 1.1f, s).withCentre(p.translated(s * 0.3f, s * 0.35f)));
+        g.setColour(Colour(0xffc8c4ba).withAlpha(0.32f + 0.35f * rnd.nextFloat()));
+        g.fillEllipse(Rectangle<float>(s, s * (0.6f + 0.5f * rnd.nextFloat())).withCentre(p));
+    }
+    if (rnd.nextFloat() < 0.4f) {
+        float aa = 1.9f + rnd.nextFloat() * 2.5f, len = d * (0.1f + 0.14f * rnd.nextFloat());
+        auto p = c.getPointOnCircumference(R * 1.1f, aa);
+        float t = aa + 1.5708f * (rnd.nextBool() ? 1.0f : -1.0f);   /* (lying along the rim, a little astray) */
+        Point<float> dir(std::sin(t), -std::cos(t));
+        auto e = p + dir * len;
+        auto mid = (p + e) * 0.5f + (p - c) / R * (len * (0.15f + 0.25f * rnd.nextFloat()));
+        Path f;
+        f.startNewSubPath(p);
+        f.quadraticTo(mid, e);
+        g.setColour(Colour(0xffd2cdc2).withAlpha(0.34f + 0.22f * rnd.nextFloat()));
+        g.strokePath(f, PathStrokeType(d * 0.006f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    /* on the top: darker grit on the ivory, paler on the khaki */
+    const Colour grit = tone == KHAKI ? Colour(0xffbdb6a6) : Colour(0xff857c6a);
+    const auto tc = c.translated(0.0f, -topLift);
+    for (int i = 0, n = 2 + rnd.nextInt(6); i < n; i++) {
+        float rr = R * 0.62f * std::sqrt(rnd.nextFloat()), aa = rnd.nextFloat() * 6.283f + angle;
+        auto p = tc.getPointOnCircumference(rr, aa);
+        float s = d * (0.007f + 0.013f * rnd.nextFloat());
+        g.setColour(grit.withAlpha(0.3f + 0.35f * rnd.nextFloat()));
+        g.fillEllipse(Rectangle<float>(s, s * (0.6f + 0.6f * rnd.nextFloat())).withCentre(p));
+    }
+    if (rnd.nextFloat() < 0.3f) {
+        float rr = R * 0.45f * rnd.nextFloat(), aa = rnd.nextFloat() * 6.283f + angle, ang = rnd.nextFloat() * 6.283f + angle;
+        float len = d * (0.09f + 0.1f * rnd.nextFloat());
+        auto p = tc.getPointOnCircumference(rr, aa);
+        auto m1 = p + Point<float>(std::cos(ang), std::sin(ang)) * len * 0.5f;
+        ang += (rnd.nextFloat() - 0.5f) * 2.0f;
+        auto e = m1 + Point<float>(std::cos(ang), std::sin(ang)) * len * 0.5f;
+        Path f;
+        f.startNewSubPath(p);
+        f.quadraticTo(m1 + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * len * 0.3f, e);
+        g.setColour(grit.withAlpha(0.35f + 0.25f * rnd.nextFloat()));
+        g.strokePath(f, PathStrokeType(d * 0.0055f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+}
+
 static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, float angle, bool cap, bool pressed)
 {
     using namespace juce;
@@ -1045,6 +1142,7 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
     }
     g.setOpacity(1.0f);
     g.drawImage(it->second, Rectangle<float>(S, S).withCentre(c), RectanglePlacement::stretchToFit);
+    if (!cap) knobDust(g, c, d, H * VIEW_TAN, tone, angle, seed);
 }
 
 void starKnob(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, float angle) { renderStar(g, r, seed, tone, angle, false, false); }
