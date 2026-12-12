@@ -61,6 +61,7 @@ public:
     std::atomic<float> uiScale{0.9f};
     std::atomic<int> uiView{0};
     std::atomic<bool> mpeOn{false};
+    int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<bool> uiScaleSet{false};
 
     juce::String programName() const;
