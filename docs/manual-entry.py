@@ -19,5 +19,5 @@ M['doppelkopf'] = manual('doppelkopf', 'DOPPELKOPF',
     [{'icon': 'ear', 'warn': True, 'title': 'RESONANCE + FM', 'text': 'Self-oscillating filters and FM from the strip above can scream. Turn down first.'}, LOST, SAVEIT],
     [{'summary': 'One strip, left to right', 'rows': [['VCO (or noise, or EXT)', 'Synced and modulated by the strip above'], ['VCF', '24 dB ladder'], ['VCA', 'EG, Gate or ON'], ['PAN, VOLUME', 'Into the mix, and out on its own']]},
      {'summary': 'On the EDIT page', 'rows': [['FINISH', 'A console at the end: warm lows, creamy mids, a quiet exciter (on)'], ['VCM', 'Each strip its own character, as old analog voices have (50 %)'], ['HOT NOISE', 'The filter\'s faint hiss at high resonance (on)'], ['MPE', 'Each note its own bend, pressure and slide']]}],
-    env='adsr', sec_text='Laid out like the original\'s panel: four strips, the programming section on the right.',
+    env='adsr', sec_text='Four strips side by side, the programming section on the right.',
     disclaimer='DOPPELKOPF by swtdr34mz. Unofficial and independent - not affiliated with VERMONA / HDB electronic; PERfourMER is their product.')
