@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MPE now switches itself on as soon as an MPE controller plays (or sends its MPE message) - no setting needed. The MPE switch still forces it on. <!-- no-announce -->
 
 ## 1.0.0
 - DOPPELKOPF: the first version - a quad analog synthesizer in the spirit of the Vermona PERfourMER MKII: four complete mono synths side by side.
