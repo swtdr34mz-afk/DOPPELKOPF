@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.5
 - WAVE and OCTAVE: the printed positions now sit evenly and symmetrically round the knob
 
 ## 1.0.4
