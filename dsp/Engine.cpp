@@ -156,6 +156,7 @@ struct Chan {
     float dcX = 0.0f, dcY = 0.0f;
     /* smoothed controls */
     float cutSm = 80.0f, resSm = 0.0f, volSm = 0.0f, panSm = 0.0f;
+    float kc[2] = {-1.0f, 0.0f}, kr1 = 0.0f;   /* CUTOFF (two stages) and RESONANCE's first stage: no stairs */
     /* analog: the drift (cents), where it heads */
     float drift = 0.0f, driftT = 0.0f;
     int driftN = 0;
@@ -586,7 +587,7 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
         const int m = std::min(BLOCK, n - at);
         /* ---- the control rate: coefficients, the LFOs' pace */
         float lfoInc[NCH], panL[NCH], panR[NCH];
-        const float sk = 1.0f - std::exp(-1.0f / (0.008f * sr));
+        const float sk = 1.0f - std::exp(-1.0f / (0.008f * sr)), sk2 = 1.0f - std::exp(-1.0f / (0.012f * sr));
         for (int c = 0; c < NCH; c++) {
             Chan &h = D.ch[c];
             const auto &cd = D.vcm[c];
@@ -682,7 +683,14 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                 /* the smoothed controls */
                 h.volSm += (tk(C_VOL) - h.volSm) * sk;
                 h.panSm += (tb(C_PAN) - h.panSm) * sk;
-                h.resSm += (tk(C_RES) - h.resSm) * sk;
+                h.kr1 += (tk(C_RES) - h.kr1) * sk2;
+                h.resSm += (h.kr1 - h.resSm) * sk2;
+                {   /* CUTOFF eased in two stages of 12 ms: a host's block-rate automation and the knob's steps glide */
+                    float t = tk(C_CUT);
+                    if (h.kc[0] < 0.0f) h.kc[0] = h.kc[1] = t;
+                    h.kc[0] += (t - h.kc[0]) * sk2;
+                    h.kc[1] += (h.kc[0] - h.kc[1]) * sk2;
+                }
                 /* the drift: a new aim now and then, a few cents, approached slowly */
                 if (--h.driftN <= 0) { h.driftN = (int)(sr * (0.3f + 0.4f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
                 h.drift += (h.driftT - h.drift) * 0.00004f;
@@ -719,7 +727,7 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                 const float at = P.p[editP(c, E_ATVCF)] ? (mpe && h.noteCh != midiOf(P, 0) ? mn.at : ms.at) : 0.0f;
                 const float slide = mpe && h.noteCh != midiOf(P, 0) ? mn.cc74 : ms.cc74;
                 const float track = P.p[chP(c, C_TRACK)] * 0.5f;
-                float cutT = 15.5f + tk(C_CUT) * 120.0f + cd.cutoff * 12.0f;
+                float cutT = 15.5f + h.kc[1] * 120.0f + cd.cutoff * 12.0f;
                 cutT += ((float)h.note - 60.0f) * track + at * 36.0f + (slide - 0.5f) * 72.0f;
                 cutT += tb(C_FEG) * (0.35f + 0.65f * std::fabs(tb(C_FEG))) * 84.0f * h.env;
                 cutT += h.lval * tk(C_FLFO) * tk(C_FLFO) * 48.0f;

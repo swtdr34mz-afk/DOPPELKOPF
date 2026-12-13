@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Smoother filter knobs (two smoothing stages, so DAW automation and the knob's steps glide without stairs) <!-- no-announce -->
 
 ## 1.0.1
 - MPE now switches itself on as soon as an MPE controller plays (or sends its MPE message) - no setting needed. The MPE switch still forces it on. <!-- no-announce -->
