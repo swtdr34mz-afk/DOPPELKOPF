@@ -21,7 +21,7 @@ constexpr float FX0 = 34, FX1 = 1480, ROW0 = 108, ROWH = 282, PX = 1610;
 constexpr float TY = 66, BY = 204, MID = 144;               /* (in a strip: the two lines of knobs) */
 constexpr float DL = 86, DM = 70, DK = 76, DV = 84, DF = 58;   /* the knobs' sizes: large, middle, khaki, volume, FM */
 /* the strip's columns */
-constexpr float XL = 116, XD1 = 196, XV1 = 262, XV2 = 392, XV3 = 506, XD2 = 570, XF1 = 638, XF2 = 754, XTR = 857,
+constexpr float XL = 116, XD1 = 196, XV1 = 270, XV2 = 392, XV3 = 506, XD2 = 570, XF1 = 638, XF2 = 754, XTR = 857,
                 XD3 = 892, XLL = 816, XLW = 852, XLS = 972, XD4 = 1058, XVM = 1093, XPAN = 1195, XVOL = 1308, XD5 = 1372,
                 XJ = 1426;
 /* the EG's four spread evenly over their section */
@@ -32,7 +32,7 @@ inline float rowY(int c) { return ROW0 + ROWH * (float)c; }
 inline float deg(float d) { return d * PI / 180.0f; }
 
 /* the positions printed round the switch-knobs (degrees, 0 up, clockwise) */
-const std::vector<float> A_WAVE = {-62, -26, 10, 48, 86, 124}, A_OCT = {-48, -6, 34, 72, 108, 142},
+const std::vector<float> A_WAVE = {-85, -51, -17, 17, 51, 85}, A_OCT = {-85, -51, -17, 17, 51, 85},   /* even, symmetric round the top */
                          A_PLAY = {-92, -56, -18, 18, 56, 92};
 std::vector<float> selectAngles()
 {
@@ -1074,7 +1074,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         const char *oct[6] = {"4'", "8'", "16'", "32'", "HI", "LO"};
         for (int i = 0; i < 6; i++) {
             float a = deg(A_OCT[(size_t)i]), rr = DL * 0.5f + 12.0f;
-            legend(g, oct[i], XV1 + rr * std::sin(a) + (i == 5 ? 7.0f : 0.0f), by - rr * std::cos(a) - 7.0f - (i == 5 ? 3.0f : 0.0f), 11.0f, 30);   /* (LO a hair up and out, clear of OCTAVE) */
+            legend(g, oct[i], XV1 + rr * std::sin(a) + 0.0f, by - rr * std::cos(a) - 7.0f, 11.0f, 30);   /* (LO a hair up and out, clear of OCTAVE) */
         }
         legend(g, "OCTAVE", XV1, by + 46, 13.0f);
         scale(g, XV2, ty, DM, false);
