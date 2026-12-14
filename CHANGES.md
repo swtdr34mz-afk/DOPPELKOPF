@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.7
 - Sound: more analogue - the oscillators drift slowly like real VCOs (a gentle wander every few seconds instead of a fast wobble). <!-- no-announce -->
 
 ## 1.0.6
