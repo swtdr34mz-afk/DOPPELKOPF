@@ -692,8 +692,8 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                     h.kc[1] += (h.kc[0] - h.kc[1]) * sk2;
                 }
                 /* the drift: a new aim now and then, a few cents, approached slowly */
-                if (--h.driftN <= 0) { h.driftN = (int)(sr * (0.3f + 0.4f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
-                h.drift += (h.driftT - h.drift) * 0.00004f;
+                if (--h.driftN <= 0) { h.driftN = (int)(sr * (1.5f + 2.5f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
+                h.drift += (h.driftT - h.drift) * (1.0f / (1.2f * sr));   /* (as OBERBUERGERMEISTER: slow, never a jitter) */
 
                 if (!h.active || amp <= 0.0f) {
                     for (int k = 0; k < OS; k++) { prevOS[k] = 0.0f; prevWrap[k] = false; }
