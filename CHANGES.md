@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.8
 - Fix: presets you moved or deleted (e.g. the Legacy folder) no longer come back on the next start or update. <!-- no-announce -->
 
 ## 1.0.7
