@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
 ## 1.0.9
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->
