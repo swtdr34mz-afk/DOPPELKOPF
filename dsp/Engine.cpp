@@ -722,7 +722,7 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                     baseSemi = (oct == O_HI ? 55.3f : -24.4f) + tb(C_TUNE) * 36.0f;   /* (about 200 Hz / 2 Hz, +-3 octaves) */
                 else
                     baseSemi = h.pitch + (oct == O_4 ? 12.0f : oct == O_8 ? 0.0f : oct == O_16 ? -12.0f : -24.0f) + tb(C_TUNE) * 7.0f + bendS;
-                baseSemi += mtune + cd.cents * 0.01f + h.drift * 0.01f + veg + vib;
+                baseSemi += mtune + swtd_vcm_cents(&cd, baseSemi) * 0.01f + h.drift * 0.01f + veg + vib;
                 /* -- the cutoff */
                 const float at = P.p[editP(c, E_ATVCF)] ? (mpe && h.noteCh != midiOf(P, 0) ? mn.at : ms.at) : 0.0f;
                 const float slide = mpe && h.noteCh != midiOf(P, 0) ? mn.cc74 : ms.cc74;
