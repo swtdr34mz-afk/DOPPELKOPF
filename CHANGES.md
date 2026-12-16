@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.12
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 
 ## 1.0.11
