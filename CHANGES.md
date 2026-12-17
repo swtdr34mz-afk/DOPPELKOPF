@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.13
 - Fix: the EDIT and MIDI CH buttons open the settings page again (it had no size until the window was resized).
 
 ## 1.0.12
