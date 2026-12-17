@@ -1384,6 +1384,8 @@ void DoppelkopfEditor::placeHelp()
 
 void DoppelkopfEditor::showEdit(bool on)
 {
+    if (on && edit->getBounds().isEmpty())
+        resized();   /* (the page is made after setSize(): without this it had no size until the window was resized) */
     edit->setVisible(on);
     if (on) {
         edit->toFront(true);
