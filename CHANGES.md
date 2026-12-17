@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: the EDIT and MIDI CH buttons open the settings page again (it had no size until the window was resized).
 
 ## 1.0.12
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
