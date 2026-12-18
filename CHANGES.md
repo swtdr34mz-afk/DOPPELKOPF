@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.3
 - Sound tuned against recordings of a real PERfourMER MKII, measured with C0PYC4T
 - Oscillators: sine and triangle shaped like the hardware's, every wave at its measured level, a cleaner signal path
 - CUTOFF follows the hardware's curve: the sweep sits between about 35 and 75 %, above that the filter is wide open
