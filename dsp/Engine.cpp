@@ -117,6 +117,7 @@ struct Vco {
 /* ------------------------------------------------------------------ the VCF --- */
 /* four one-poles (trapezoidal) in a loop with a saturating input: the 24 dB ladder. The resonance's feedback from the
  * last stage, one sample late at twice the rate */
+static const float LADDER_DRIVE = 0.4f, VCA_DRIVE = 0.45f;
 struct Ladder {
     float s[4] = {}, y = 0.0f;
     void clear() { std::memset(s, 0, sizeof s); y = 0.0f; }
@@ -592,9 +593,12 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
             Chan &h = D.ch[c];
             const auto &cd = D.vcm[c];
             auto tk = [&](int f) { return knob(P, chP(c, f)); };
-            const float tA = 0.0006f * std::pow(16000.0f, tk(C_ATT)) * cd.env;
-            const float tD = 0.003f * std::pow(5000.0f, tk(C_DEC)) * cd.env;
-            const float tR = 0.003f * std::pow(5000.0f, tk(C_REL)) * cd.env;
+            /* the EG's times as measured on the hardware (attack at half about 1.3 s, full about 3.8 s; decay and release
+             * at half about 3 s, full far beyond 30 s - an analog EG's long tail) */
+            const float kA = tk(C_ATT);
+            const float tA = egAttack(kA) * cd.env;
+            const float tD = egDecay(tk(C_DEC)) * cd.env;
+            const float tR = egRelease(tk(C_REL)) * cd.env;
             h.aK = 1.0f - std::exp(-1.466f / (tA * sr));
             h.dK = 1.0f - std::exp(-3.0f / (tD * sr));
             h.rK = 1.0f - std::exp(-3.0f / (tR * sr));
@@ -692,7 +696,7 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                     h.kc[1] += (h.kc[0] - h.kc[1]) * sk2;
                 }
                 /* the drift: a new aim now and then, a few cents, approached slowly */
-                if (--h.driftN <= 0) { h.driftN = (int)(sr * (1.5f + 2.5f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
+                if (--h.driftN <= 0) { h.driftN = (int)(sr * (1.5f + 2.5f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 1.0f; }   /* (measured: a cent at most) */
                 h.drift += (h.driftT - h.drift) * (1.0f / (1.2f * sr));   /* (as OBERBUERGERMEISTER: slow, never a jitter) */
 
                 if (!h.active || amp <= 0.0f) {
@@ -714,7 +718,7 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                 float bendS = P.p[editP(c, E_BEND)] ? ms.bend * bendRange : 0.0f;
                 if (mpe && h.noteCh != midiOf(P, 0)) bendS += mn.bend * 48.0f;
                 const float modW = P.p[editP(c, E_MODPWM)] ? ms.mod : 0.0f;
-                float pw = 0.5f - modW * 0.42f + pwmL;
+                float pw = 0.494f - modW * 0.42f + pwmL;   /* (a hair off the middle, as measured: its 2nd harmonic -35 dB) */
                 pw = clampf(pw, 0.0f, 1.0f);
                 float baseSemi;
                 bool freeRun = oct == O_HI || oct == O_LO;
@@ -727,14 +731,18 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                 const float at = P.p[editP(c, E_ATVCF)] ? (mpe && h.noteCh != midiOf(P, 0) ? mn.at : ms.at) : 0.0f;
                 const float slide = mpe && h.noteCh != midiOf(P, 0) ? mn.cc74 : ms.cc74;
                 const float track = P.p[chP(c, C_TRACK)] * 0.5f;
-                float cutT = 15.5f + h.kc[1] * 120.0f + cd.cutoff * 12.0f;
+                /* the CUTOFF knob's curve, measured on the hardware: closed up to about 30 %, the sweep between 35 and
+                 * 75 %, wide open above (semitones at C4) */
+                const float kq = h.kc[1];
+                float cutT = cutoffSemi(kq) + cd.cutoff * 12.0f;
                 cutT += ((float)h.note - 60.0f) * track + at * 36.0f + (slide - 0.5f) * 72.0f;
                 cutT += tb(C_FEG) * (0.35f + 0.65f * std::fabs(tb(C_FEG))) * 84.0f * h.env;
                 cutT += h.lval * tk(C_FLFO) * tk(C_FLFO) * 48.0f;
                 h.cutSm += (cutT - h.cutSm) * 0.25f;                     /* (a hair of smoothing: no zipper) */
                 const float r0 = clampf(h.resSm + cd.reso, 0.0f, 1.0f);
-                const float kRes = 4.05f * std::pow(r0 / 0.8f, 1.25f);
-                const float comp = 1.0f + 0.55f * std::min(kRes, 4.4f);
+                /* the resonance as measured: no self-oscillation, and it costs level (-7 dB at half, about -12 dB full) */
+                const float kRes = resoK(r0);
+                const float comp = 1.0f;
                 const float hotLv = hot ? 0.0022f * r0 * r0 : 0.0f;
                 const float fm = c > 0 ? tb(C_FM) : 0.0f;
                 const float fmV = fm < 0.0f ? fm * fm * 48.0f : 0.0f, fmF = fm > 0.0f ? fm * fm * 60.0f : 0.0f;
@@ -755,7 +763,11 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                     } else {
                         float syncF = chain == CM_VCO && prevWrap[k] ? prevWrapF[k] : -1.0f;
                         x = h.vco.tick(wave, inc, pw, syncF, h.wrapped, h.wrapF);
-                        x *= wave == W_SQUARE ? 0.78f : wave == W_SAW ? 0.9f : 1.0f;
+                        x *= wave == W_SQUARE ? 0.78f : wave == W_SAW ? 0.9f : 0.81f;
+                        /* the hardware's sine and triangle are shaped, not pure: a trace of the 2nd harmonic
+                         * (measured: sine -34 dB, triangle -30 dB under the fundamental) */
+                        if (wave == W_SINE) x += 0.052f * (x * x - 0.33f) - 0.11f * x * x * x;
+                        else if (wave == W_TRI) x += 0.075f * (x * x - 0.22f);
                     }
                     prevWrap[k] = h.wrapped;
                     prevWrapF[k] = h.wrapF;
@@ -763,11 +775,15 @@ void Engine::render(const float *inL, const float *inR, float *L, float *R, int 
                     float cs = h.cutSm + fmF * prevOS[k];
                     float fc = clampf(fastHz(cs), 10.0f, srOS * 0.36f);
                     float g = tanW(PI * fc / srOS), G = g / (1.0f + g);
-                    float in = x * 0.95f + (hotLv > 0.0f ? rndF(D.rng) * hotLv : 0.0f);
-                    float y = h.lp.run(in, G, kRes) * comp;
+                    /* (the ladder is driven gently: measured, the hardware's open filter stays clean, its saw near ideal) */
+                    float in = x * 0.95f * LADDER_DRIVE + (hotLv > 0.0f ? rndF(D.rng) * hotLv : 0.0f);
+                    /* near the top the loop's one-sample delay would ring by itself: less feedback there, the level kept */
+                    const float top = clampf((fc / srOS - 0.10f) * 4.0f, 0.0f, 1.0f);
+                    const float kE = kRes * (1.0f - 0.8f * top);
+                    float y = h.lp.run(in, G, kE) * comp * ((1.0f + kE) / (1.0f + kRes)) * (1.0f / LADDER_DRIVE);
                     /* the VCA: soft at its top */
                     float o = amp * cd.level * y;
-                    o = softT(o * 0.8f) * 1.25f;
+                    o = softT(o * VCA_DRIVE) * (1.0f / VCA_DRIVE);
                     os[k] = o;
                 }
                 for (int k = 0; k < OS; k++) prevOS[k] = os[k];

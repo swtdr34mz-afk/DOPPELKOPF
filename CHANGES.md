@@ -1,6 +1,13 @@
 # Changes
 
 ## Unreleased
+- Sound tuned against recordings of a real PERfourMER MKII, measured with C0PYC4T
+- Oscillators: sine and triangle shaped like the hardware's, every wave at its measured level, a cleaner signal path
+- CUTOFF follows the hardware's curve: the sweep sits between about 35 and 75 %, above that the filter is wide open
+- RESONANCE as on the hardware: no self-oscillation, and more resonance costs level
+- Envelope times as measured: ATTACK up to about 4 s, DECAY and RELEASE with long analog tails
+- Steadier tuning: the drift is down to about a cent
+- Saved sounds and projects keep their sound: older programs are converted on loading
 
 ## 1.2
 - Fix: the window opens again at once - the drawn panel stays ready while the plugin is loaded instead of being drawn anew every time <!-- no-announce -->

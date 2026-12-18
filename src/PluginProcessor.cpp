@@ -198,7 +198,7 @@ juce::File DoppelkopfProcessor::programFolder() { return swtd::folder::of("DOPPE
 void DoppelkopfProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
-    x.setAttribute("version", 1);
+    x.setAttribute("version", PROGRAM_VERSION);
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
 }
@@ -209,6 +209,7 @@ bool DoppelkopfProcessor::programFromXml(const juce::XmlElement &x, Program &p)
     std::snprintf(p.name, NAME_LEN, "%s", x.getStringAttribute("name", "Program").substring(0, NAME_LEN - 1).toRawUTF8());
     for (int i = 0; i < NPARAM; i++)
         p.p[i] = (int16_t)juce::jlimit(PARAMS[i].lo, PARAMS[i].hi, x.getIntAttribute(PARAMS[i].id, PARAMS[i].def));
+    upgradeProgram(p, x.getIntAttribute("version", 1));   /* (an older program keeps its sound) */
     return true;
 }
 
@@ -474,7 +475,9 @@ void DoppelkopfProcessor::setStateInformation(const void *data, int sizeInBytes)
         return;
     Program p;
     bool hasProg = false;
+    int progVersion = PROGRAM_VERSION;
     if (auto *pg = xml->getChildByName("DOPPELKOPFPROGRAM")) {
+        progVersion = pg->getIntAttribute("version", 1);
         hasProg = programFromXml(*pg, p);
         xml->removeChildElement(pg, true);
     }
@@ -500,7 +503,9 @@ void DoppelkopfProcessor::setStateInformation(const void *data, int sizeInBytes)
     if (hasProg) {
         for (int i = 0; i < NPARAM; i++)
             p.p[i] = (int16_t)value(i);
-        applyProgram(p, false);
+        /* a project saved before the measured knob curves: its knobs moved to where they sound as before */
+        upgradeProgram(p, progVersion);
+        applyProgram(p, progVersion < PROGRAM_VERSION);
     }
 }
 
