@@ -114,7 +114,7 @@ int main()
         p.p[chP(1, C_VOL)] = 800;
         p.p[chP(1, C_CHAIN)] = CM_VCO;
         p.p[chP(1, C_OCT)] = O_4;
-        p.p[chP(1, C_TUNE)] = 500;
+        p.p[chP(1, C_TUNE)] = 330;   /* (not +7: 3x the master would repeat at 220 without sync too) */
         e.setProgram(p);
         e.panic();
         e.noteOn(1, 57, 1.0f);
@@ -276,6 +276,32 @@ int main()
         double idle = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         std::printf("cost: 4 voices %.1f %% of a core, idle %.3f %%\n", busy * 10.0, idle * 10.0);
         CHECK(idle * 10.0 < 0.05, "idle costs %.3f %% of a core", idle * 10.0);
+    }
+    /* the measured knob curves (C0PYC4T, 12/2026): an older program keeps its sound */
+    {
+        Program p = FACTORY[0];
+        for (int v : {0, 120, 360, 520, 800, 1000}) {
+            p.p[chP(0, C_CUT)] = (int16_t)v;
+            p.p[chP(0, C_REL)] = (int16_t)v;
+            Program q = p;
+            upgradeProgram(q, 1);
+            float want = 15.5f + 0.12f * (float)v, got = cutoffSemi(q.p[chP(0, C_CUT)] / 1000.0f);
+            CHECK(std::fabs(want - got) < 0.6f || (want > 165.0f && got > 160.0f), "an old CUTOFF %d lands at %.1f, not %.1f semitones", v, got, want);
+            float wr = 0.003f * std::pow(5000.0f, v / 1000.0f), gr = egRelease(q.p[chP(0, C_REL)] / 1000.0f);
+            CHECK(std::fabs(std::log(gr / wr)) < 0.08f || (wr < egRelease(0.0f) && q.p[chP(0, C_REL)] == 0), "an old RELEASE %d: %.3f s, not %.3f", v, gr, wr);
+        }
+    }
+    /* as on the hardware: full resonance does not sing by itself (a closed filter stays quiet) */
+    {
+        Program p = open();
+        p.p[P_PLAYMODE] = PM_M1;
+        for (int c = 0; c < NCH; c++) { p.p[chP(c, C_CUT)] = 0; p.p[chP(c, C_RES)] = 1000; }
+        e.setProgram(p);
+        e.panic();
+        e.noteOn(1, 60, 1.0f);
+        Run r = play(e, 24000);
+        float lv = 20.0f * std::log10(rms(r.L, 12000, 24000) + 1e-9f);
+        CHECK(lv < -40.0f, "full resonance with the filter closed sounds at %.1f dB", lv);   /* (singing would be about -10) */
     }
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;

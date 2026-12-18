@@ -17,6 +17,12 @@
 - Layout neu, weil Skalen Linien/Tabs berührten: Panel breiter und höher, Spalten gleichmäßig verteilt, VOLUME im Strip jetzt Khaki-Größe (DK), keine Punkte mehr an den Skalen (die langen Striche markieren Anfang/Mitte/Ende), FRQ/PWM und VCO/VCF neben den offenen Skalenenden (`endNames`).
 - Layout-Prüfung: `DOPPELKOPF_LAYCHECK=1 DoppelkopfShot shot.png 1` misst jede Skala, Beschriftung, jeden Tab und jede Linie gegeneinander und muss „LAYOUT: 0 problems“ melden. Vor jedem Zeigen laufen lassen.
 
+## Klang nach C0PYC4T-Messung (18.12.2026)
+- Aufnahme eines echten PERfourMER MKII (C0PYC4T 1.7.4, QUICK, Regler von Hand gestellt; liegt nicht im Repo).
+- Geändert: Ladder/VCA sanfter angesteuert (`LADDER_DRIVE`, `VCA_DRIVE`), Sinus/Dreieck geformt, Pegel je Welle, PW 0.494, CUTOFF-Kurve `cutoffSemi`, Resonanz `resoK` ohne Selbstoszillation und ohne Pegelausgleich, EG-Zeiten `egAttack/egDecay/egRelease`, Drift max. 1 Cent.
+- Alte Programme (Programm-Version 1, auch Projekte und die SIGNATURE-Presets) werden beim Laden mit `upgradeProgram` umgerechnet und klingen wie vorher.
+- Abweichung danach: Obertöne ~3 dB, Pegel der Wellen 0,2 dB, Filter/Resonanz ~5 dB, Hüllkurven ~2 %. Unklar geblieben: KEY TRACK (Messung widersprüchlich), LFO (nichts gemessen).
+
 ## Offen
 - PR mit Label `hold`: erst nach Freigabe durch Tom („raus") mergen. Davor Label `mac` setzen, wenn Windows/Linux grün sind.
 - Beim Release: Homepage-Karte (Synths, ~200–255 Zeichen, „in the spirit of the Vermona PERfourMER MKII"), Manual-Seite aus `docs/manual-entry.py`, Discord-Post erst nach komplettem Release.

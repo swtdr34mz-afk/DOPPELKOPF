@@ -74,6 +74,7 @@ std::vector<Program> build()
         {editP(0, E_LEGATO), 1}, {editP(1, E_LEGATO), 1}, {editP(3, E_LEGATO), 1},
         {chP(0, C_GLIDE), 160}, {chP(1, C_GLIDE), 160}, {chP(3, C_GLIDE), 160},
         {editP(0, E_AUTOGLIDE), 1}, {editP(1, E_AUTOGLIDE), 1}, {editP(3, E_AUTOGLIDE), 1}}));
+    for (auto &p : v) upgradeProgram(p, 1);   /* (made with the first knob curves: the same sound on the measured ones) */
     return v;
 }
 const std::vector<Program> &all()

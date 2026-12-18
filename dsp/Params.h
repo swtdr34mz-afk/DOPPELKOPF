@@ -63,4 +63,14 @@ struct Program {
     int16_t p[NPARAM];
 };
 void programInit(Program &p);
+
+/* the knobs' curves (measured on the hardware with C0PYC4T, 12/2026) - programs before PROGRAM_VERSION 2 used older
+ * curves and are converted on loading, so they sound as they did */
+constexpr int PROGRAM_VERSION = 2;
+float cutoffSemi(float k);   /* CUTOFF 0..1 -> semitones at C4 */
+float resoK(float r);        /* RESONANCE 0..1 -> the ladder's feedback */
+float egAttack(float k);     /* seconds */
+float egDecay(float k);
+float egRelease(float k);
+void upgradeProgram(Program &p, int fromVersion);
 } // namespace dk
