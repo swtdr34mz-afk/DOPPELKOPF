@@ -1032,14 +1032,15 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
     const float R = d * 0.5f, H = cap ? R * (pressed ? 0.42f : 0.55f) : R * 1.02f;
     const float S = d * 1.5f;
     const int W = (int)std::ceil(S * sc);
-    const int aq = cap ? 0 : ((int)std::lround(angle / (2.0f * MathConstants<float>::pi) * 300.0f) % 300 + 300) % 300;
+    const int AQ = hq ? 300 : 150;       /* (while it turns: every 2.4 degrees, so that a sweep finds its pictures again) */
+    const int aq = cap ? 0 : (((int)std::lround(angle / (2.0f * MathConstants<float>::pi) * (float)AQ) % AQ + AQ) % AQ) * (300 / AQ);
     auto &made = get().knobs;
     const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)hq << 43) | ((juce::int64)(cap ? 8 + (int)pressed : (int)tone) << 39)
                             | ((juce::int64)aq << 30) | (juce::int64)(juce::uint32)(seed & 0x3fffffff) | ((juce::int64)1 << 62)
                             | ((juce::int64)(tintB < 0.99f) << 61);
     auto it = made.find(key);
     if (it == made.end()) {
-        if (made.size() > 900) made.clear();
+        if (made.size() > 1600) made.clear();
         Random vr(seed * 31 + (int)tone);
         const float Rp = R * sc, Hp = H * sc;
         const float ang = (float)aq / 300.0f * 2.0f * MathConstants<float>::pi;   /* (0 up, clockwise) */
