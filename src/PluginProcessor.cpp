@@ -321,7 +321,7 @@ void DoppelkopfProcessor::handleMidi(const juce::MidiMessage &m)
         const float v = (float)m.getControllerValue() / 127.0f;
         switch (cc) {
         case 1: engine.modWheel(ch, v); break;
-        case 74: engine.cutoffCC(ch, v); break;   /* (the cutoff moved round its knob, never held) */
+        case 74: engine.cutoffCC(ch, mpeOn.load() ? mpeSlide.map(v) : v); break;   /* (MPE: the slide as MPE SLIDE says) */   /* (the cutoff moved round its knob, never held) */
         case 120: engine.panic(); break;
         case 123: engine.allOff(); break;
         case 121:
@@ -461,6 +461,7 @@ void DoppelkopfProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
+    mpeSlide.save(state);
     state.setProperty("uiView", uiView.load(), nullptr);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
@@ -498,6 +499,7 @@ void DoppelkopfProcessor::setStateInformation(const void *data, int sizeInBytes)
     uiScale = (float)(double)state.getProperty("uiScale", 0.9);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
     mpeOn = (bool)state.getProperty("mpe", false);
+    mpeSlide.load(state);
     uiView = (int)state.getProperty("uiView", 0);
     midiLearn.load(state, *this);
     apvts.replaceState(state);
