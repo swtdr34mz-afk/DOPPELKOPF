@@ -593,6 +593,13 @@ public:
             auto vr = global(i).withTrimmedTop(24.0f).withHeight(34.0f);
             if (!vr.contains(pt)) continue;
             const int dir = pt.x > vr.getCentreX() ? 1 : -1;
+            if (i == 6 && e.mods.isPopupMenu()) {   /* right click on MPE: how the slide moves the cutoff */
+                juce::PopupMenu m;
+                proc.mpeSlide.addTo(m, 900200, proc.mpeOn.load());
+                auto *pp = &proc;
+                m.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [pp](int r) { pp->mpeSlide.handle(r, 900200); });
+                return;
+            }
             auto *vcm = proc.apvts.getParameter("vcm");
             auto *fin = proc.apvts.getParameter("finish");
             switch (i) {
