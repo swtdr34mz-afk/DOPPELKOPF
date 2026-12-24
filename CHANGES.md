@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+- A knob moved by automation is drawn the quick way while it turns, as under the mouse, and in full the moment it rests. <!-- no-announce -->
 
 ## 1.5
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
