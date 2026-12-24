@@ -12,8 +12,8 @@ namespace dk
 namespace
 {
 constexpr int OS = 2, BLOCK = 16;
-inline float knob(const Program &p, int i) { return (float)p.p[i] * 0.001f; }          /* 0..1 */
-inline float bip(const Program &p, int i) { return (float)p.p[i] * 0.002f; }           /* -1..1 */
+inline float knob(const Live &p, int i) { return (float)p.p[i] * 0.001f; }          /* 0..1 */
+inline float bip(const Live &p, int i) { return (float)p.p[i] * 0.002f; }           /* -1..1 */
 inline float curve(float a) { return a * std::fabs(a); }                                /* fine near the middle */
 inline float fastHz(float semi) { return 440.0f * fexp2((semi - 69.0f) * (1.0f / 12.0f)); }
 
@@ -207,7 +207,7 @@ struct Engine::Impl {
 
 Engine::Engine()
 {
-    programInit(prog);
+    { Program p; programInit(p); prog = p; };
     d = new Impl();
     for (int c = 0; c < NCH; c++) d->ch[c].rng = 0x9E3779B9u * (uint32_t)(c + 1);
     setVcm(0.5f);
@@ -237,10 +237,10 @@ void Engine::setProgram(const Program &p)
     if (regroup) allOff();
 }
 
-void Engine::setParam(int p, int v)
+void Engine::setParam(int p, float v)
 {
     if (p < 0 || p >= NPARAM || prog.p[p] == v) return;
-    prog.p[p] = (int16_t)v;
+    prog.set(p, v);
     if (p == P_PLAYMODE || (p < P_CH_END && (p - P_CH1) % C_N == C_MIDI)) allOff();
     if (p == P_SELECT)
         for (int c = 0; c < NCH; c++)
@@ -263,11 +263,11 @@ static int firstCh(int mask)
         if (mask & (1 << c)) return c;
     return 0;
 }
-static int midiOf(const Program &p, int c) { return p.p[chP(c, C_MIDI)]; }
-static bool duo(const Program &p) { return p.p[P_PLAYMODE] == PM_D1 || p.p[P_PLAYMODE] == PM_D2; }
+static int midiOf(const Live &p, int c) { return p.p[chP(c, C_MIDI)]; }
+static bool duo(const Live &p) { return p.p[P_PLAYMODE] == PM_D1 || p.p[P_PLAYMODE] == PM_D2; }
 
 /* the units a MIDI channel plays: what one note sounds on (one channel, a pair, all of them) */
-static Units unitsOf(const Program &p, int m, bool &rotate, bool &poly, bool &mono)
+static Units unitsOf(const Live &p, int m, bool &rotate, bool &poly, bool &mono)
 {
     Units u;
     rotate = poly = mono = false;
@@ -298,7 +298,7 @@ static Units unitsOf(const Program &p, int m, bool &rotate, bool &poly, bool &mo
     return u;
 }
 
-static void play(Engine::Impl &D, const Program &P, int c, int note, float vel, int noteCh)
+static void play(Engine::Impl &D, const Live &P, int c, int note, float vel, int noteCh)
 {
     Chan &h = D.ch[c];
     const bool was = h.gate;
@@ -316,7 +316,7 @@ static void release(Engine::Impl &D, int c)
     h.gate = false;
     if (h.stage) h.stage = 3;
 }
-static void playUnit(Engine::Impl &D, const Program &P, int mask, int note, float vel, int noteCh)
+static void playUnit(Engine::Impl &D, const Live &P, int mask, int note, float vel, int noteCh)
 {
     for (int c = 0; c < NCH; c++)
         if (mask & (1 << c)) play(D, P, c, note, vel, noteCh);
@@ -327,7 +327,7 @@ static void releaseUnit(Engine::Impl &D, int mask)
         if (mask & (1 << c)) release(D, c);
 }
 
-static void routeOn(Engine::Impl &D, const Program &P, int m, int note, float vel, int noteCh)
+static void routeOn(Engine::Impl &D, const Live &P, int m, int note, float vel, int noteCh)
 {
     bool rotate, poly, mono;
     Units u = unitsOf(P, m, rotate, poly, mono);
@@ -371,7 +371,7 @@ static void routeOn(Engine::Impl &D, const Program &P, int m, int note, float ve
     playUnit(D, P, u.mask[k], note, vel, noteCh);
 }
 
-static void routeOff(Engine::Impl &D, const Program &P, int m, int note, bool force)
+static void routeOff(Engine::Impl &D, const Live &P, int m, int note, bool force)
 {
     bool rotate, poly, mono;
     Units u = unitsOf(P, m, rotate, poly, mono);
@@ -415,7 +415,7 @@ static void routeOff(Engine::Impl &D, const Program &P, int m, int note, bool fo
     }
 }
 
-static int groupKey(const Program &P, int midiCh, bool mpe)
+static int groupKey(const Live &P, int midiCh, bool mpe)
 {
     if (mpe) return midiOf(P, 0);              /* (MPE: the lower zone; every note to channel 1's group) */
     return midiCh;
@@ -515,7 +515,7 @@ void Engine::trig(int c, bool down)
 void Engine::render(const float *inL, const float *inR, float *L, float *R, int n, float *const *chOut)
 {
     Impl &D = *d;
-    const Program &P = prog;
+    const Live &P = prog;
     const float srOS = D.srOS;
     const bool ref440 = P.p[P_TRIGSW] == TS_440;
     const double bpm = P.p[P_INTCLOCK] ? (double)P.p[P_TEMPO] : D.hostBpm;
