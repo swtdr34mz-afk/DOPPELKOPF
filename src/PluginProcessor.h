@@ -10,6 +10,7 @@
 #include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include "../common/SwtdGlide.h"
 #include "Engine.h"
 #include "SwtdMidiLearn.h"
 #include "Presets.h"
@@ -102,6 +103,7 @@ private:
     dk::Engine engine;
     juce::RangedAudioParameter *params[dk::NPARAM] = {};
     int16_t sent[dk::NPARAM] = {};
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     int program = 0;
     std::vector<float> inBuf, chBuf;
 

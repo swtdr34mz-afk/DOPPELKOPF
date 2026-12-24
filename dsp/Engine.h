@@ -28,6 +28,23 @@
 
 namespace dk
 {
+/* the program as it sounds: a knob on its way (swtd::Glide) is between two steps. (Program's own p: whole numbers) */
+struct Live : Program {
+    float p[NPARAM];
+    Live &operator=(const Program &o)
+    {
+        static_cast<Program &>(*this) = o;
+        for (int i = 0; i < NPARAM; i++)
+            p[i] = o.p[i];
+        return *this;
+    }
+    void set(int i, float v)
+    {
+        p[i] = v;
+        Program::p[i] = (int16_t)(v < 0.0f ? v - 0.5f : v + 0.5f);
+    }
+};
+
 class Engine
 {
 public:
@@ -36,7 +53,7 @@ public:
     void prepare(double sampleRate);
     void setProgram(const Program &p);
     const Program &program() const { return prog; }
-    void setParam(int p, int v);
+    void setParam(int p, float v);
     void setVcm(float amount);
     void setFinish(bool on) { finishOn = on; }
     void setMpe(bool on) { mpe = on; }
@@ -67,7 +84,7 @@ public:
     struct Impl;
 
 private:
-    Program prog;
+    Live prog;
     float sr = 44100.0f;
     bool finishOn = true, mpe = false;
     float envShow[NCH] = {}, lfoShow[NCH] = {}, meterLvl = 0.0f;
