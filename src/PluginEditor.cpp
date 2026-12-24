@@ -9,6 +9,7 @@
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
 #include "BinaryData.h"
+#include "../common/SwtdPicture.h"
 
 using namespace rvui;
 using namespace dk;
@@ -60,7 +61,7 @@ template <class F> void underBulb(juce::Component &c, juce::Graphics &g, F &&pai
 {
     if (!nightLook) { paintIt(g); return; }
     const float sc = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    juce::Image im(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((float)c.getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)c.getHeight() * sc)), true);
+    juce::Image im = swtd::picture(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((float)c.getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)c.getHeight() * sc)), true);
     {
         juce::Graphics ig(im);
         ig.addTransform(juce::AffineTransform::scale(sc));
@@ -105,12 +106,23 @@ public:
         const float t = (float)(v - PARAMS[p].lo) / (float)(PARAMS[p].hi - PARAMS[p].lo);
         return deg(-150.0f + 300.0f * t);
     }
-    void paint(juce::Graphics &g) override { rvart::starKnob(g, cap(), seed, tone, angleNow()); }
+    void paint(juce::Graphics &g) override
+    {
+        if (moving) rvart::setFastRender(true);      /* turned by the host: drawn quickly, like under the mouse */
+        rvart::starKnob(g, cap(), seed, tone, angleNow());
+        if (moving && !held) rvart::setFastRender(false);
+    }
     void poll() override
     {
         int v = panel.proc.value(p);
+        const auto now = juce::Time::getMillisecondCounter();
         if (v != shown) {
+            moving = shown != -99999;                /* (the first picture is the good one) */
+            movedAt = now;
             shown = v;
+            repaint();
+        } else if (moving && now - movedAt > 250) {  /* at rest: the good picture again */
+            moving = false;
             repaint();
         }
     }
@@ -131,6 +143,7 @@ public:
         float dy = startY - e.position.y;
         const int lo = PARAMS[p].lo, hi = PARAMS[p].hi, range = hi - lo;
         float px = juce::jlimit(0.22f, 22.0f, 240.0f / (float)juce::jmax(1, range)) * (e.mods.isShiftDown() ? 4.0f : 1.0f);
+        held = true;
         rvart::setFastRender(true);
         set(juce::jlimit(lo, hi, startV + (int)std::lround(dy / px)));
         panel.touch(p);
@@ -139,6 +152,7 @@ public:
     {
         if (rightClick) { rightClick = false; return; }
         swtd::gestureEnd(panel.proc.param(p));
+        held = moving = false;
         rvart::setFastRender(false);
         repaint();
     }
@@ -173,6 +187,8 @@ private:
     std::vector<float> angles;
     bool bipolar = false, rightClick = false;
     int shown = -99999, startV = 0;
+    bool moving = false, held = false;          /* turned by the host / by the mouse */
+    juce::uint32 movedAt = 0;
     float startY = 0.0f;
     void set(int v)
     {
@@ -1221,7 +1237,7 @@ void Panel::paint(juce::Graphics &g)
     }
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
@@ -1267,7 +1283,7 @@ void Panel::paintOverChildren(juce::Graphics &g)
     if (!nightLook) return;
     if (!nightMap.isValid()) {
         const int w = W / 4, h = H / 4;
-        nightMap = Image(Image::ARGB, w, h, false);
+        nightMap = swtd::picture(Image::ARGB, w, h, false);
         Image::BitmapData bd(nightMap, Image::BitmapData::writeOnly);
         const float wr = 1.0f, wg = 0.62f, wb = 0.30f, warm = 0.0f;     /* (the bulb's colour is in the parts themselves) */
         for (int y = 0; y < h; y++)

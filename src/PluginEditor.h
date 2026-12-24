@@ -15,6 +15,7 @@
 #include "ui/Render.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
+#include "../common/SwtdPicture.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
 
@@ -96,5 +97,6 @@ private:
     swtd::HelpButton help{"doppelkopf"};
     std::unique_ptr<juce::Component> edit;       /* the EDIT page, over the panel */
     std::unique_ptr<welcome::Card> welcomeCard;
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DoppelkopfEditor)
 };
